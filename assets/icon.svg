@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="مشكاة">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f2a26"/><stop offset=".55" stop-color="#1f5449"/><stop offset="1" stop-color="#3a7a5f"/>
+    </linearGradient>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="120" y1="120" x2="400" y2="400">
+      <stop offset="0" stop-color="#b07f36"/><stop offset=".35" stop-color="#f6e2b6"/>
+      <stop offset=".62" stop-color="#d9a95f"/><stop offset="1" stop-color="#b07f36"/>
+    </linearGradient>
+    <pattern id="dots" width="52" height="52" patternUnits="userSpaceOnUse">
+      <circle cx="10" cy="10" r="3.4" fill="#ffffff" opacity=".20"/>
+      <circle cx="32" cy="32" r="2.4" fill="#ffffff" opacity=".11"/>
+    </pattern>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="116" fill="url(#dots)"/>
+  <g stroke="url(#gold)" fill="none" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M154 368V246a102 102 0 0 1 204 0v122"/>
+    <path d="M120 368h272"/>
+    <path d="M256 196v26"/>
+  </g>
+  <path d="M256 232c30 26 46 50 46 74a46 46 0 0 1-92 0c0-24 16-48 46-74Z" fill="url(#gold)"/>
+  <path d="M256 214v14" stroke="url(#gold)" stroke-width="12" stroke-linecap="round"/>
+</svg>

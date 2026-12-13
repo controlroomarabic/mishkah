@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://controlroomarabic.github.io/mishkah/sitemap.xml
