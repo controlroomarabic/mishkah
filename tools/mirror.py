@@ -71,10 +71,19 @@ refs = [clean(m) for m in re.findall(r'(?:href|src)="([^"]+)"', html)]
 paths.update([r for r in refs if r])
 run(paths)
 
+def css_ref(raw):
+    c = clean(raw)
+    if not c:
+        return None
+    # urls inside assets/style.css are relative to that file
+    if not c.startswith(("assets/", "data/")):
+        c = "assets/" + c
+    return c
+
 css_path = os.path.join(OUT, "assets/style.css")
 if os.path.exists(css_path):
     css = open(css_path, encoding="utf-8").read()
-    paths.update([c for c in (clean(m) for m in re.findall(r"url\(([^)]+)\)", css)) if c])
+    paths.update([c for c in (css_ref(m) for m in re.findall(r"url\(([^)]+)\)", css)) if c])
     run(paths)
 
 sw_path = os.path.join(OUT, "sw.js")
