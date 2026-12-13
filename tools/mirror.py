@@ -85,7 +85,7 @@ if os.path.exists(sw_path):
 
 # banners for the six subject cards
 paths.update(["assets/banners/subj-%s.svg" % k for k in
-              ("quran", "hadith", "duas", "adhkar", "seerah", "anbiya")])
+              ("quran", "hadith", "duas", "adhkar", "seerah", "anbiya", "prayer")])
 run(paths)
 
 # 2) the data the app fetches at runtime
