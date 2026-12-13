@@ -122,7 +122,8 @@ anbiya = load("data/anbiya/pdfs.json")
 if anbiya:
     run(["data/pdf/anbiya/%s.pdf" % str(name) for name in anbiya])
 
-# quran PDFs: parts 1.. until the first miss
+# quran PDFs: parts 1.. until the first miss (that miss is expected, not a failure)
+PROBED_MISS = []
 for i in range(1, 31):
     p = "data/pdf/quran-%d.pdf" % i
     code = done.get(p)
@@ -130,11 +131,16 @@ for i in range(1, 31):
         run([p])
         code = done.get(p)
     if code != 200:
+        PROBED_MISS.append(p)
         break
 
 # 3) anything else the app asks for, if it is there
 run(["data/tafsir/index.json"])
 
+# a miss we expect: files the app asks for that the site does not serve
+EXPECTED = {"data/tafsir/index.json"} | set(PROBED_MISS)
+
+unexpected = [(p, c) for p, c in missing if p not in EXPECTED]
 files = []
 for root, _, names in os.walk(OUT):
     if ".git" in root.split(os.sep):
@@ -148,7 +154,14 @@ files.sort()
 print("--- %d files, %.1f MB" % (len(files), total / 1048576.0))
 for p, s in files[:5] + files[-5:]:
     print("   %8d  %s" % (s, p))
-if missing:
-    print("--- %d misses:" % len(missing))
-    for p, c in missing[:15]:
+if unexpected:
+    print("--- %d unexpected misses:" % len(unexpected))
+    for p, c in unexpected[:40]:
         print("   %s -> %s" % (p, c))
+    sys.exit("mirror incomplete: %d files could not be fetched" % len(unexpected))
+
+MIN_FILES, MIN_BYTES = 550, 50 * 1048576
+if len(files) < MIN_FILES or total < MIN_BYTES:
+    sys.exit("mirror looks incomplete: %d files, %.1f MB (expected at least %d files, 50 MB)"
+             % (len(files), total / 1048576.0, MIN_FILES))
+print("--- mirror ok")
