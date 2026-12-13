@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - '.github/workflows/mirror.yml'
+      - 'tools/mirror.py'
   workflow_dispatch:
 permissions:
   contents: write
@@ -12,37 +13,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Mirror the live site
+        run: python3 tools/mirror.py
+      - name: Finish the site files
         run: |
           set -euo pipefail
-          wget -r -nH -np -e robots=off --reject "robots.txt" --no-verbose \
-            https://mishkah.surge.sh/ 2>&1 | tail -3
-          echo "--- downloaded: $(find . -path ./.git -prune -o -type f -print | wc -l) files"
-      - name: Clean up and normalise
-        run: |
-          set -euo pipefail
-          # the CNAME from the old host would break GitHub Pages
           rm -f CNAME
-          # wget keeps query strings in file names (style.css?v=163); serve them by the plain name
-          find . -path ./.git -prune -o -type f -name '*[?]*' -print | while IFS= read -r f; do
-            base="${f%%\?*}"
-            if [ "$base" != "$f" ]; then cp -f "$f" "$base"; rm -f "$f"; fi
-          done
-          # no jekyll processing
           : > .nojekyll
-          # robots + sitemap point at the new home
+          curl -sSf -o sitemap.xml https://mishkah.surge.sh/sitemap.xml
           printf 'User-agent: *\nAllow: /\n\nSitemap: https://controlroomarabic.github.io/mishkah/sitemap.xml\n' > robots.txt
           python3 - <<'PY'
           import io, re
           base = "https://controlroomarabic.github.io/mishkah/"
-          p = "sitemap.xml"
-          s = io.open(p, encoding="utf-8").read()
+          s = io.open("sitemap.xml", encoding="utf-8").read()
           s = re.sub(r"<loc>\s*[^<]*\s*</loc>", "<loc>%s</loc>" % base, s)
-          io.open(p, "w", encoding="utf-8").write(s)
+          io.open("sitemap.xml", "w", encoding="utf-8").write(s)
           print(s)
           PY
-          echo "--- files: $(find . -path ./.git -prune -o -type f -print | wc -l)"
-          du -sh --exclude=.git . | tail -1
-          ls -l index.html assets/style.css data/meta.json sw.js manifest.json 2>&1 | sed 's/  */ /g' || true
+          ls -l index.html sw.js sitemap.xml robots.txt | sed 's/  */ /g'
       - name: Commit
         run: |
           set -euo pipefail
