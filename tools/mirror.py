@@ -66,6 +66,14 @@ def run(batch):
 # 1) the shell, and whatever it links to
 shell = ["index.html", "manifest.json", "sw.js"]
 run(shell)
+
+# files that must live at the site root (google verification and the like):
+# fetched every run, and a miss fails the whole mirror
+REQUIRED = ["googlebfb32e11a233009e.html", "83478e9bb62b409781f793ed5fe8db42.txt"]
+run(REQUIRED)
+for p in REQUIRED:
+    if done.get(p) != 200:
+        sys.exit("required file missing upstream: %s (%s)" % (p, done.get(p)))
 html = open(os.path.join(OUT, "index.html"), encoding="utf-8").read()
 refs = [clean(m) for m in re.findall(r'(?:href|src)="([^"]+)"', html)]
 paths.update([r for r in refs if r])
