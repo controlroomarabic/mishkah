@@ -23,10 +23,9 @@ jobs:
           # the CNAME from the old host would break GitHub Pages
           rm -f CNAME
           # wget keeps query strings in file names (style.css?v=163); serve them by the plain name
-          find . -path ./.git -prune -o -type f -name '*?*' -print | while IFS= read -r f; do
+          find . -path ./.git -prune -o -type f -name '*[?]*' -print | while IFS= read -r f; do
             base="${f%%\?*}"
-            cp -f "$f" "$base"
-            rm -f "$f"
+            if [ "$base" != "$f" ]; then cp -f "$f" "$base"; rm -f "$f"; fi
           done
           # no jekyll processing
           : > .nojekyll
@@ -43,7 +42,7 @@ jobs:
           PY
           echo "--- files: $(find . -path ./.git -prune -o -type f -print | wc -l)"
           du -sh --exclude=.git . | tail -1
-          ls -l index.html assets/style.css data/meta.json sw.js manifest.json | sed 's/  */ /g'
+          ls -l index.html assets/style.css data/meta.json sw.js manifest.json 2>&1 | sed 's/  */ /g' || true
       - name: Commit
         run: |
           set -euo pipefail
