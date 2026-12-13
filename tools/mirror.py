@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Mirror mishkah.surge.sh into this repository.
+
+The site is static, but most of it is fetched at runtime by the app (surah data,
+hadith books, PDFs), so a plain wget only gets the shell. This fetches the shell,
+then walks the manifests the app itself reads and fetches everything they point at.
+"""
+import json, os, re, sys, urllib.error, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+BASE = "https://mishkah.surge.sh/"
+UA = {"User-Agent": "mishkah-mirror/1.0"}
+OUT = os.environ.get("MIRROR_OUT", ".")
+POOL = 8
+
+def get(path, timeout=120):
+    url = BASE + path.lstrip("/")
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+def save(path, data):
+    dest = os.path.join(OUT, path)
+    d = os.path.dirname(dest)
+    if d:
+        os.makedirs(d, exist_ok=True)
+    with open(dest, "wb") as f:
+        f.write(data)
+    return len(data)
+
+def clean(p):
+    p = p.strip().strip('\'"')
+    p = p.split("?")[0].split("#")[0]
+    if not p or p.startswith(("http", "//", "data:", "mailto:", "javascript:")):
+        return None
+    if p.startswith("./"):
+        p = p[2:]
+    return p.lstrip("/") or None
+
+paths = set()
+missing = []
+done = {}
+
+def fetch_one(path):
+    try:
+        data = get(path)
+    except urllib.error.HTTPError as e:
+        return (path, None, e.code)
+    except Exception as e:
+        return (path, None, str(e)[:40])
+    return (path, data, 200)
+
+def run(batch):
+    batch = [p for p in sorted(set(batch)) if p not in done]
+    if not batch:
+        return
+    with ThreadPoolExecutor(POOL) as ex:
+        for path, data, code in ex.map(fetch_one, batch):
+            done[path] = code
+            if data is None:
+                missing.append((path, code))
+            else:
+                save(path, data)
+
+# 1) the shell, and whatever it links to
+shell = ["index.html", "manifest.json", "sw.js"]
+run(shell)
+html = open(os.path.join(OUT, "index.html"), encoding="utf-8").read()
+refs = [clean(m) for m in re.findall(r'(?:href|src)="([^"]+)"', html)]
+paths.update([r for r in refs if r])
+run(paths)
+
+css_path = os.path.join(OUT, "assets/style.css")
+if os.path.exists(css_path):
+    css = open(css_path, encoding="utf-8").read()
+    paths.update([c for c in (clean(m) for m in re.findall(r"url\(([^)]+)\)", css)) if c])
+    run(paths)
+
+sw_path = os.path.join(OUT, "sw.js")
+if os.path.exists(sw_path):
+    sw = open(sw_path, encoding="utf-8").read()
+    paths.update([c for c in (clean(m) for m in re.findall(r"'(\./[^']+)'", sw)) if c])
+    run(paths)
+
+# banners for the six subject cards
+paths.update(["assets/banners/subj-%s.svg" % k for k in
+              ("quran", "hadith", "duas", "adhkar", "seerah", "anbiya")])
+run(paths)
+
+# 2) the data the app fetches at runtime
+def load(path):
+    try:
+        return json.loads(get(path).decode("utf-8"))
+    except Exception:
+        return None
+
+data_paths = ["data/meta.json", "data/search.json", "data/audio-sizes.json",
+              "data/hadith/index.json", "data/hadith/audio.json",
+              "data/adhkar/all.json", "data/prayer/adhans.json",
+              "data/seerah/index.json", "data/seerah/audio.json",
+              "data/anbiya/index.json", "data/anbiya/pdfs.json",
+              "data/pdf/quran-full.pdf"]
+run(data_paths)
+
+meta = load("data/meta.json")
+if meta and meta.get("surahs"):
+    n = len(meta["surahs"])
+    run(["data/s/%03d.json" % i for i in range(1, n + 1)])
+    print("surahs:", n)
+
+hadith = load("data/hadith/index.json")
+if hadith:
+    hp = []
+    for coll in hadith:
+        for b in coll.get("books") or []:
+            hp.append("data/hadith/%s/%03d.json" % (coll["id"], int(b["b"])))
+    print("hadith books:", len(hp))
+    run(hp)
+
+anbiya = load("data/anbiya/pdfs.json")
+if anbiya:
+    run(["data/pdf/anbiya/%s.pdf" % str(name) for name in anbiya])
+
+# quran PDFs: parts 1.. until the first miss
+for i in range(1, 31):
+    p = "data/pdf/quran-%d.pdf" % i
+    code = done.get(p)
+    if code is None:
+        run([p])
+        code = done.get(p)
+    if code != 200:
+        break
+
+# 3) anything else the app asks for, if it is there
+run(["data/tafsir/index.json"])
+
+files = []
+for root, _, names in os.walk(OUT):
+    if ".git" in root.split(os.sep):
+        continue
+    for name in names:
+        full = os.path.join(root, name)
+        files.append((os.path.relpath(full, OUT), os.path.getsize(full)))
+
+total = sum(s for _, s in files)
+files.sort()
+print("--- %d files, %.1f MB" % (len(files), total / 1048576.0))
+for p, s in files[:5] + files[-5:]:
+    print("   %8d  %s" % (s, p))
+if missing:
+    print("--- %d misses:" % len(missing))
+    for p, c in missing[:15]:
+        print("   %s -> %s" % (p, c))
