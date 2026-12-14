@@ -178,6 +178,291 @@
     return null;
   }
 
+
+  /* ---------- تنبيهات الصلاة: قبل الأذان ٥ دقائق · الأذان · بعده ٥ دقائق ---------- */
+
+  const ALERT_KEY = 'prayer.alerts';
+  const ALERT_KINDS = [
+    { id: 'pre', offset: -10, label: 'استعد للصلاة',
+      title: (l) => `${l} بعد ١٠ دقايق`, body: 'استعد للصلاة', vibe: [120, 80, 120] },
+    { id: 'now', offset: 0, label: 'الصلاة',
+      title: (l) => `حان وقت الصلاة — ${l}`, body: 'الصلاة', vibe: [320, 120, 320, 120, 320] },
+    { id: 'post', offset: 10, label: 'تقبل الله',
+      title: (l) => `${l} من ١٠ دقايق`, body: 'تقبل الله', vibe: [600] },
+  ];
+
+  const KINDS_KEY = 'prayer.alerts.kinds';
+  const PRAYER_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+
+  function kindsOn() {
+    const v = store.get(KINDS_KEY, null);
+    if (v && typeof v === 'object') return v;
+    const all = {};
+    PRAYER_KEYS.forEach((k) => { all[k] = true; });
+    return all;
+  }
+  function setKind(k, val) {
+    const v = kindsOn();
+    v[k] = val;
+    store.set(KINDS_KEY, v);
+  }
+
+  const MUEZ_KEY = 'prayer.alerts.muezzin';
+  let adhanItems = null;
+
+  function muezzinFor(k) {
+    const v = store.get(MUEZ_KEY, null);
+    return (v && v[k]) ? v[k] : null;
+  }
+  function setMuezzin(k, file) {
+    const v = store.get(MUEZ_KEY, null) || {};
+    v[k] = file;
+    store.set(MUEZ_KEY, v);
+  }
+  function getAdhans() {
+    if (adhanItems) return Promise.resolve(adhanItems);
+    return fetch('data/prayer/adhans.json').then((r) => r.json()).then((d) => {
+      adhanItems = d.items || [];
+      return adhanItems;
+    }).catch(() => []);
+  }
+  function shortMuezzin(name) {
+    return String(name).replace(/^الشيخ\s+/, '').split('—')[0].trim();
+  }
+  function chosenAdhan(k, items) {
+    const list = items || adhanItems || [];
+    const file = muezzinFor(k);
+    const hit = file ? list.find((x) => x.file === file) : null;
+    return hit || list[0] || null;
+  }
+
+  let alertTimers = [];
+  const firedTags = new Set();
+
+  function alertsOn() { return store.get(ALERT_KEY, false) === true; }
+  function canNotify() { return 'Notification' in window && Notification.permission === 'granted'; }
+
+  function swReady() {
+    return navigator.serviceWorker && navigator.serviceWorker.ready ? navigator.serviceWorker.ready : Promise.resolve(null);
+  }
+
+  async function fireAlert(kind, label, prayerKey) {
+    const tag = `${kind.id}-${label}`;
+    if (firedTags.has(tag)) return;
+    firedTags.add(tag);
+    const reg = await swReady().catch(() => null);
+    const opts = {
+      body: kind.body,
+      tag,
+      renotify: true,
+      vibrate: kind.vibe,
+      icon: 'assets/icons/icon-192.png',
+      badge: 'assets/icons/icon-192.png',
+      dir: 'rtl',
+      lang: 'ar',
+    };
+    try {
+      if (reg && reg.showNotification) await reg.showNotification(kind.title(label), opts);
+      else if (canNotify()) new Notification(kind.title(label), opts);
+    } catch (e) { /* مش مسموح */ }
+    if (kind.id === 'now') playAdhanSound(prayerKey);
+  }
+
+  function playAdhanSound(prayerKey) {
+    getAdhans().then((items) => {
+      const pick = chosenAdhan(prayerKey, items);
+      if (pick && typeof window.playGeneric === 'function') {
+        window.playGeneric('الأذان', pick.name, pick.url, null);
+      }
+    }).catch(() => {});
+  }
+
+  function scheduleAlerts(loc) {
+    alertTimers.forEach((t) => clearTimeout(t));
+    alertTimers = [];
+    if (!loc || !alertsOn() || !canNotify()) return;
+    const now = new Date();
+    const pt = timesFor(loc.lat, loc.lon, now);
+    const horizon = 26 * 3600 * 1000;
+    const on = kindsOn();
+    PRAYERS.filter(([k]) => k !== 'sunrise' && on[k] !== false).forEach(([k, label]) => {
+      ALERT_KINDS.forEach((kind) => {
+        const when = new Date(pt[k].getTime() + kind.offset * 60000);
+        const delay = when - now;
+        if (delay <= 0 || delay > horizon) return;
+        alertTimers.push(setTimeout(() => fireAlert(kind, label, k), delay));
+      });
+    });
+  }
+
+  function alertTimes(pt, k) {
+    return ALERT_KINDS.map((kind) => fmtTime(new Date(pt[k].getTime() + kind.offset * 60000)));
+  }
+
+  function previewSheet(pt, next) {
+    const sheet = el('div', 'sheet');
+    const panel = el('div', 'sheet-panel');
+    const head = el('div', 'sheet-head');
+    head.appendChild(el('span', 'sheet-where', 'شكل التنبيهات الثلاثة'));
+    const close = el('button', 'sheet-close', '✕');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'إغلاق');
+    close.addEventListener('click', () => sheet.remove());
+    head.appendChild(close);
+    panel.appendChild(head);
+
+    const label = next ? next.label : 'الفجر';
+    const base = next ? next.d : new Date();
+    const list = el('div', 'notif-list');
+    ALERT_KINDS.forEach((kind) => {
+      const card = el('div', 'notif-card notif-' + kind.id);
+      const top = el('div', 'notif-top');
+      top.appendChild(el('span', 'notif-app', 'مشكاة'));
+      top.appendChild(el('span', 'notif-time', fmtTime(new Date(base.getTime() + kind.offset * 60000))));
+      card.appendChild(top);
+      card.appendChild(el('p', 'notif-title', kind.title(label)));
+      card.appendChild(el('p', 'notif-body', kind.body));
+      const send = el('button', 'btn small notif-send', 'جرّبها دلوقتي');
+      send.type = 'button';
+      send.addEventListener('click', () => fireAlert(kind, label));
+      card.appendChild(send);
+      list.appendChild(card);
+    });
+    panel.appendChild(list);
+    sheet.appendChild(panel);
+    sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.remove(); });
+    document.body.appendChild(sheet);
+  }
+
+  function muezzinSheet(k, label, onPick) {
+    const sheet = el('div', 'sheet');
+    const panel = el('div', 'sheet-panel');
+    const head = el('div', 'sheet-head');
+    head.appendChild(el('span', 'sheet-where', 'مؤذن ' + label));
+    const close = el('button', 'sheet-close', '✕');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'إغلاق');
+    close.addEventListener('click', () => sheet.remove());
+    head.appendChild(close);
+    panel.appendChild(head);
+    const list = el('div', 'mz-list');
+    const chosen = chosenAdhan(k);
+    getAdhans().then((items) => {
+      items.forEach((it) => {
+        const row = el('button', 'mz-row' + (chosen && chosen.file === it.file ? ' is-on' : ''));
+        row.type = 'button';
+        row.appendChild(el('span', 'mz-name', it.name));
+        row.appendChild(el('span', 'mz-mark', chosen && chosen.file === it.file ? '✓' : ''));
+        row.addEventListener('click', () => {
+          setMuezzin(k, it.file);
+          sheet.remove();
+          if (onPick) onPick();
+        });
+        list.appendChild(row);
+      });
+      if (!items.length) list.appendChild(el('p', 'dl-note', 'مفيش تسجيلات متاحة حاليًا.'));
+    });
+    panel.appendChild(list);
+    sheet.appendChild(panel);
+    sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.remove(); });
+    document.body.appendChild(sheet);
+  }
+
+  function nextNow(loc) {
+    const now = new Date();
+    const pt = timesFor(loc.lat, loc.lon, now);
+    let nx = nextPrayer(pt, now);
+    if (!nx) {
+      const tmr = timesFor(loc.lat, loc.lon, new Date(now.getTime() + 86400000));
+      nx = { k: 'fajr', label: 'الفجر', d: tmr.fajr };
+    }
+    return { now, pt, nx };
+  }
+
+  /* تحديث سطر «الصلاة القادمة» وكارت الصلاة القادمة كل دقيقة من غير ما نعمل رندر للصفحة */
+  function refreshNextLine() {
+    const loc = savedLoc();
+    if (!loc) return;
+    const n = nextNow(loc);
+    const nameEl = document.querySelector('.pt-alerts-next-name');
+    if (nameEl) nameEl.textContent = n.nx.label;
+    const topName = document.querySelector('.pt-next-name');
+    if (topName) topName.textContent = `${n.nx.label} · ${fmtTime(n.nx.d)}`;
+    const leftEl = document.querySelector('.pt-next-left');
+    if (leftEl) {
+      const mins = Math.max(0, Math.round((n.nx.d - n.now) / 60000));
+      const hh = Math.floor(mins / 60);
+      const mm = mins % 60;
+      leftEl.textContent = hh ? `بعد ${ar(hh)} ساعة و${ar(mm)} دقيقة` : `بعد ${ar(mm)} دقيقة`;
+    }
+  }
+  setInterval(refreshNextLine, 30000);
+
+  function alertsCard(pt, loc, next) {
+    const box = el('div', 'pt-alerts');
+    const head = el('div', 'pt-alerts-head');
+    head.appendChild(el('span', 'pt-alerts-h', 'تنبيهات الصلاة'));
+    const state = el('span', 'pt-alerts-state', alertsOn() && canNotify() ? 'شغالة ✓' : 'مقفولة');
+    state.classList.toggle('is-on', alertsOn() && canNotify());
+    head.appendChild(state);
+    box.appendChild(head);
+
+    const nextLine = el('p', 'pt-alerts-next');
+    nextLine.append('الصلاة القادمة — ');
+    nextLine.appendChild(el('span', 'pt-alerts-next-name', next ? next.label : 'الفجر'));
+    box.appendChild(nextLine);
+
+    const pattern = el('div', 'pt-alerts-pattern');
+    const refK = next ? next.k : 'fajr';
+    const tms = alertTimes(pt, refK);
+    ALERT_KINDS.forEach((kind, i) => {
+      const chip = el('div', 'pt-alert-chip pt-alert-' + kind.id);
+      chip.appendChild(el('span', 'pa-time', tms[i]));
+      chip.appendChild(el('span', 'pa-label', kind.label));
+      pattern.appendChild(chip);
+    });
+    box.appendChild(pattern);
+
+    const acts = el('div', 'pt-alerts-acts');
+    const live = alertsOn() && canNotify();
+    const onBtn = el('button', 'btn small pt-al-on' + (live ? ' is-on' : ''), 'شغّل التنبيهات');
+    onBtn.type = 'button';
+    onBtn.setAttribute('aria-pressed', live ? 'true' : 'false');
+    onBtn.addEventListener('click', async () => {
+      if (alertsOn() && canNotify()) return;
+      if (!('Notification' in window)) {
+        state.textContent = 'المتصفح مش بيدعم التنبيهات';
+        return;
+      }
+      const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (perm === 'granted') {
+        store.set(ALERT_KEY, true);
+        scheduleAlerts(loc);
+      } else {
+        store.set(ALERT_KEY, false);
+      }
+      renderPrayerPage(loc);
+    });
+    const offBtn = el('button', 'btn small pt-al-off' + (live ? '' : ' is-on'), 'إيقاف التنبيهات');
+    offBtn.type = 'button';
+    offBtn.setAttribute('aria-pressed', live ? 'false' : 'true');
+    offBtn.addEventListener('click', () => {
+      if (!alertsOn()) return;
+      store.set(ALERT_KEY, false);
+      scheduleAlerts(loc);
+      renderPrayerPage(loc);
+    });
+    acts.append(onBtn, offBtn);
+    box.appendChild(acts);
+
+    if (!alertsOn()) {
+      box.appendChild(el('p', 'pt-alerts-note', 'التنبيهات مقفولة — مفاتيح الصلوات محفوظة وبتشتغل أول ما تشغّلها.'));
+    } else if (!canNotify()) {
+      box.appendChild(el('p', 'pt-alerts-note', 'التنبيهات مقفولة من إعدادات المتصفح.'));
+    }
+    return box;
+  }
+
   let prayerTab = 'times';
 
   function renderPrayerPage(loc) {
@@ -226,7 +511,12 @@
       const dateLine = el('p', 'pt-date', `${gregText(now)} · ${hijriText(now)}`);
       panels.times.appendChild(dateLine);
 
-      const next = nextPrayer(pt, now);
+      let next = nextPrayer(pt, now);
+      if (!next) {
+        /* بعد العشاء: الصلاة الجاية هي فجر بكرة */
+        const tmr = timesFor(loc.lat, loc.lon, new Date(now.getTime() + 86400000));
+        next = { k: 'fajr', label: 'الفجر', d: tmr.fajr, tomorrow: true };
+      }
       if (next) {
         const box = el('div', 'pt-next');
         const diff = Math.max(0, next.d - now);
@@ -240,14 +530,42 @@
         panels.times.appendChild(box);
       }
 
+      const alertsSlot = el('div', 'pt-alerts-slot');
       const table = el('div', 'pt-table');
       PRAYERS.forEach(([k, label]) => {
         const row = el('div', 'pt-row' + (next && next.k === k ? ' is-next' : '') + (k === 'sunrise' ? ' is-sun' : ''));
         row.appendChild(el('span', 'pt-name', label));
         row.appendChild(el('span', 'pt-time', fmtTime(pt[k])));
+        if (k !== 'sunrise') {
+          const on = kindsOn()[k] !== false;
+          const sw = el('button', 'pt-sw' + (on ? ' is-on' : ''));
+          sw.type = 'button';
+          sw.setAttribute('aria-pressed', on ? 'true' : 'false');
+          sw.setAttribute('aria-label', `تنبيه ${label}`);
+          sw.innerHTML = '<span class="pt-sw-dot"></span><span class="pt-sw-txt">' + (on ? 'تشغيل' : 'إيقاف') + '</span>';
+          sw.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setKind(k, kindsOn()[k] === false);
+            scheduleAlerts(loc);
+            renderPrayerPage(loc);
+          });
+          row.appendChild(sw);
+          const mz = el('button', 'pt-mz');
+          mz.type = 'button';
+          mz.setAttribute('aria-label', `مؤذن ${label}`);
+          mz.appendChild(el('span', 'pt-mz-name', 'المؤذن'));
+          mz.addEventListener('click', (e) => {
+            e.stopPropagation();
+            muezzinSheet(k, label, () => renderPrayerPage(loc));
+          });
+          row.appendChild(mz);
+        }
         table.appendChild(row);
       });
       panels.times.appendChild(table);
+      alertsSlot.appendChild(alertsCard(pt, loc, next));
+      panels.times.appendChild(alertsSlot);
+      scheduleAlerts(loc);
 
       const method = el('div', 'pt-method');
       method.appendChild(el('p', 'pt-method-h', 'طريقة الحساب'));
@@ -587,4 +905,10 @@
     paintDates();
   }
   setInterval(paintDates, 60000);
+
+  /* لو التنبيهات متسجّلة، بنجدولها مع فتح الموقع */
+  if (alertsOn() && canNotify()) {
+    const loc0 = savedLoc();
+    if (loc0) setTimeout(() => scheduleAlerts(loc0), 2500);
+  }
 })();

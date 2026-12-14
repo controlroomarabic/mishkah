@@ -112,7 +112,7 @@ function applyFont() {
 const audio = new Audio();
 audio.preload = 'metadata';
 
-const player = { on: false, n: 0, loading: false, failed: false, saved: false, recName: null, generic: null, btn: null };
+const player = { on: false, n: 0, loading: false, failed: false, saved: false, recName: null, generic: null, btn: null, follow: null };
 let savedObjectUrl = null;
 
 function reciter() {
@@ -145,6 +145,23 @@ function surahAudioSrc(n) {
   return reciterUrl(reciter(), n);
 }
 
+/* تلاوة آية-آية: بندها لما القارئ عنده ملفات لكل آية، فالقراءة تمشي مع الصوت */
+function ayahSrc(r, n, a) {
+  return r.ayahBase + pad3(n) + pad3(a) + '.mp3';
+}
+
+function markAyah(a) {
+  const old = document.querySelector('.v.is-playing');
+  if (old) old.classList.remove('is-playing');
+  if (!a) return;
+  const span = document.getElementById('a' + a);
+  if (!span) return;
+  span.classList.add('is-playing');
+  if (view.type === 'read') {
+    try { span.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { span.scrollIntoView(); }
+  }
+}
+
 function paintPlayer() {
   const bar = $('#player');
   if (!bar) return;
@@ -164,7 +181,9 @@ function paintPlayer() {
     t0.setAttribute('aria-label', audio.paused ? 'تشغيل' : 'إيقاف مؤقت');
     return;
   }
-  $('#p-where').textContent = `سورة ${meta.surahs[player.n - 1].name}`;
+  $('#p-where').textContent = player.follow
+    ? `سورة ${meta.surahs[player.n - 1].name} · آية ${toAr(player.follow.a)}`
+    : `سورة ${meta.surahs[player.n - 1].name}`;
   const who = player.recName || reciter().name;
   $('#p-rec').textContent = player.failed
     ? 'تعذّر تشغيل التلاوة، جرّب قارئًا آخر'
@@ -190,7 +209,7 @@ function paintTimes() {
   seek.value = d ? String(Math.round((t / d) * 1000)) : '0';
 }
 
-function playSurah(n) {
+function playSurah(n, fromAyah) {
   if (!meta) return;
   player.generic = null;
   player.btn = null;
@@ -201,7 +220,17 @@ function playSurah(n) {
   player.saved = false;
   player.recName = null;
   if (savedObjectUrl) { URL.revokeObjectURL(savedObjectUrl); savedObjectUrl = null; }
-  audio.src = surahAudioSrc(n);
+  const r = reciter();
+  if (r && r.ayahBase && reciterHas(r, n)) {
+    const a = Math.max(1, Math.min(fromAyah || 1, meta.surahs[n - 1].verses));
+    player.follow = { n, a };
+    audio.src = ayahSrc(r, n, a);
+    markAyah(a);
+  } else {
+    player.follow = null;
+    markAyah(0);
+    audio.src = surahAudioSrc(n);
+  }
   const p = audio.play();
   if (p && p.catch) p.catch(() => { player.loading = false; paintPlayer(); });
   paintPlayer();
@@ -300,7 +329,28 @@ audio.addEventListener('play', paintPlayer);
 audio.addEventListener('pause', paintPlayer);
 audio.addEventListener('timeupdate', paintTimes);
 audio.addEventListener('loadedmetadata', paintTimes);
-audio.addEventListener('ended', () => { player.loading = false; paintPlayer(); });
+audio.addEventListener('ended', () => {
+  player.loading = false;
+  if (player.follow && player.generic === null) {
+    const f = player.follow;
+    const total = meta.surahs[f.n - 1].verses;
+    if (f.a < total) {
+      const r = reciter();
+      if (r && r.ayahBase) {
+        player.follow = { n: f.n, a: f.a + 1 };
+        audio.src = ayahSrc(r, f.n, player.follow.a);
+        markAyah(player.follow.a);
+        const pr = audio.play();
+        if (pr && pr.catch) pr.catch(() => {});
+        paintPlayer();
+        return;
+      }
+    }
+    player.follow = null;
+    markAyah(0);
+  }
+  paintPlayer();
+});
 audio.addEventListener('error', () => {
   if (!player.on) return;
   player.loading = false;
@@ -1256,6 +1306,33 @@ function wireChrome() {
     if (audio.paused) audio.play(); else audio.pause();
   });
   $('#p-close').addEventListener('click', stopAudio);
+  const step = (dir) => {
+    if (!player.on || player.generic) return;
+    const r = reciter();
+    if (r && r.ayahBase && player.follow) {
+      const total = meta.surahs[player.follow.n - 1].verses;
+      const a = player.follow.a + dir;
+      if (a < 1 || a > total) return;
+      player.follow = { n: player.follow.n, a };
+      audio.src = ayahSrc(r, player.follow.n, a);
+      markAyah(a);
+      const pr = audio.play();
+      if (pr && pr.catch) pr.catch(() => {});
+      paintPlayer();
+      return;
+    }
+    /* قارئ من غير تلاوة آية-آية: بنحرّك القراءة بس والصوت بيكمل زي ما هو */
+    const cur = document.querySelector('.v.is-playing') || document.querySelector('.v');
+    if (!cur) return;
+    const all = [...document.querySelectorAll('.v')];
+    const i = all.indexOf(cur) + dir;
+    if (i < 0 || i >= all.length) return;
+    all.forEach((v) => v.classList.remove('is-playing'));
+    all[i].classList.add('is-playing');
+    try { all[i].scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { all[i].scrollIntoView(); }
+  };
+  $('#p-next').addEventListener('click', () => step(1));
+  $('#p-prev').addEventListener('click', () => step(-1));
 
   const seek = $('#p-seek');
   seek.addEventListener('input', () => {

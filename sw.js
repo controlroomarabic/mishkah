@@ -4,7 +4,7 @@
    التحديث: النسخة الجديدة بتشتغل على طول (skipWaiting + clients.claim)،
    والكاش القديم بيتمسح، والـHTML والبيانات بيجيبوا من الشبكة الأول. */
 
-const BUILD = '167';
+const BUILD = '183';
 const SHELL = 'quran-shell-v' + BUILD;
 const AUDIO = 'quran-audio-v1';
 const V = '?v=' + BUILD;
@@ -151,8 +151,36 @@ self.addEventListener('fetch', (event) => {
 });
 
 /* messages from the page: store or drop one audio file */
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of all) {
+      if (c.url.indexOf(self.registration.scope) === 0) {
+        await c.focus();
+        if (c.navigate) { try { await c.navigate(c.url.split('#')[0] + '#/prayer'); } catch (e) { /* ignore */ } }
+        return;
+      }
+    }
+    await self.clients.openWindow('./#/prayer');
+  })());
+});
+
 self.addEventListener('message', (event) => {
   const data = event.data || {};
+  if (data.type === 'notify') {
+    event.waitUntil(self.registration.showNotification(data.title || 'مشكاة', {
+      body: data.body || '',
+      tag: data.tag || 'mishkah',
+      renotify: true,
+      vibrate: data.vibe || [200],
+      icon: './assets/icons/icon-192.png',
+      badge: './assets/icons/icon-192.png',
+      dir: 'rtl',
+      lang: 'ar',
+    }).catch(() => {}));
+    return;
+  }
   if (data.type === 'warm') {
     event.waitUntil((async () => {
       const cache = await caches.open(SHELL);

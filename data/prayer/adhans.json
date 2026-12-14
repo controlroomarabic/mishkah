@@ -1,1 +1,71 @@
-{"source":"archive.org","items":[{"name":"الشيخ حمزة الحلبية","file":"001-.mp3","sec":257,"url":"https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/001-.mp3"},{"name":"الشيخ عبد الباسط عبد الصمد","file":"017-_-.mp3","sec":191,"url":"https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/017-_-.mp3"},{"name":"الحرم المكي — الشيخ محمد رمل","file":"021--.mp3","sec":223,"url":"https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/021--.mp3"},{"name":"الشيخ البهلول أبوعرقوب","file":"025-1.mp3","sec":216,"url":"https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/025-1.mp3"},{"name":"أذان الفجر — الشيخ مشاري العفاسي","file":"038-1.mp3","sec":187,"url":"https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/038-1.mp3"},{"name":"المسجد الأقصى — ناجي قزاز","file":"045--.mp3","sec":216,"url":"https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/045--.mp3"},{"name":"الشيخ محمد صديق المنشاوي","file":"048-.mp3","sec":278,"url":"https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/048-.mp3"},{"name":"الشيخ مصطفى إسماعيل","file":"068-.mp3","sec":199,"url":"https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/068-.mp3"},{"name":"الحرم المدني","file":"018-.mp3","sec":313,"url":"https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/018-.mp3"},{"name":"جامع الراجحي بالرياض","file":"089-1.mp3","sec":176,"url":"https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/089-1.mp3"}]}
+{
+ "source": "archive.org",
+ "items": [
+  {
+   "name": "الشيخ حمزة الحلبية",
+   "file": "001-.mp3",
+   "sec": 257,
+   "url": "https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/001-.mp3"
+  },
+  {
+   "name": "الشيخ عبد الباسط عبد الصمد",
+   "file": "017-_-.mp3",
+   "sec": 191,
+   "url": "https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/017-_-.mp3"
+  },
+  {
+   "name": "الحرم المكي — الشيخ محمد رمل",
+   "file": "021--.mp3",
+   "sec": 223,
+   "url": "https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/021--.mp3"
+  },
+  {
+   "name": "الشيخ البهلول أبوعرقوب",
+   "file": "025-1.mp3",
+   "sec": 216,
+   "url": "https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/025-1.mp3"
+  },
+  {
+   "name": "أذان الفجر — الشيخ مشاري العفاسي",
+   "file": "038-1.mp3",
+   "sec": 187,
+   "url": "https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/038-1.mp3"
+  },
+  {
+   "name": "المسجد الأقصى — ناجي قزاز",
+   "file": "045--.mp3",
+   "sec": 216,
+   "url": "https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/045--.mp3"
+  },
+  {
+   "name": "الشيخ محمد صديق المنشاوي",
+   "file": "048-.mp3",
+   "sec": 278,
+   "url": "https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/048-.mp3"
+  },
+  {
+   "name": "الشيخ مصطفى إسماعيل",
+   "file": "068-.mp3",
+   "sec": 199,
+   "url": "https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/068-.mp3"
+  },
+  {
+   "name": "الحرم المدني",
+   "file": "018-.mp3",
+   "sec": 313,
+   "url": "https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/018-.mp3"
+  },
+  {
+   "name": "جامع الراجحي بالرياض",
+   "file": "089-1.mp3",
+   "sec": 176,
+   "url": "https://archive.org/download/90---azan---90---azan--many----sound----mp3---alazan/089-1.mp3"
+  },
+  {
+   "name": "الشيخ ناصر القطامي",
+   "file": "076-3.mp3",
+   "sec": 136,
+   "url": "https://archive.org/download/Athan_Mawsoa_mp3/076-3.mp3"
+  }
+ ]
+}

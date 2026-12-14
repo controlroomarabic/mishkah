@@ -1242,8 +1242,17 @@ html[data-quran-font='naskh'] .surah-head h1 { font-family: 'Noto Naskh Arabic',
 .pt-row:last-child { border-bottom: 0; }
 .pt-row.is-next { background: var(--highlight); }
 .pt-row.is-sun { color: var(--muted); }
-.pt-name { color: inherit; }
-.pt-time { font-variant-numeric: tabular-nums; color: var(--ink); }
+.pt-name { color: inherit; flex: 1 1 auto; }
+.pt-time { font-variant-numeric: tabular-nums; color: var(--ink); flex: none; }
+.pt-sw {
+  flex: none; display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface);
+  color: var(--muted); font-size: 11px; font-family: inherit;
+}
+.pt-sw-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .45; }
+.pt-sw.is-on { border-color: var(--gold-soft); color: var(--gold-soft); background: rgba(212, 162, 76, .14); }
+.pt-sw.is-on .pt-sw-dot { opacity: 1; }
 .pt-row.is-sun .pt-time { color: var(--muted); }
 
 .pt-method {
@@ -2833,3 +2842,104 @@ body.has-player .a2hs { bottom: calc(156px + env(safe-area-inset-bottom, 0px)); 
   flex: none; width: 26px; height: 26px; border-radius: 50%;
   border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-size: 12px;
 }
+
+/* تنبيهات الصلاة: قبل الأذان · الأذان · بعده */
+.pt-alerts { margin: 16px 0 6px; padding: 14px 14px 12px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); }
+.pt-alerts-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pt-alerts-h { font-size: 13.5px; font-weight: 600; color: var(--gold-soft); }
+.pt-alerts-state { font-size: 11.5px; color: var(--muted); }
+.pt-alerts-state.is-on { color: #7fd1a6; }
+.pt-alerts-pattern { display: flex; gap: 8px; margin: 10px 0 0; }
+.pt-alert-chip { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.pt-alert-now { border-color: var(--gold-soft); }
+.pa-time { font-size: 13px; color: var(--ink); }
+.pa-label { font-size: 10.5px; color: var(--muted); text-align: center; line-height: 1.4; }
+.pt-alerts-acts { display: flex; gap: 8px; margin-top: 10px; }
+.pt-alerts-acts .btn { flex: 1 1 0; }
+.pt-alerts-note { margin: 8px 0 0; font-size: 11px; color: #ffd7a8; }
+
+/* كروت معاينة شكل التنبيه */
+.notif-list { display: flex; flex-direction: column; gap: 10px; padding: 6px 2px 12px; }
+.notif-card { padding: 10px 12px 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
+.notif-now { border-color: var(--gold-soft); }
+.notif-top { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: var(--muted); }
+.notif-title { margin: 6px 0 2px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.notif-body { margin: 0 0 8px; font-size: 12px; color: var(--ink-2); }
+.notif-send { width: 100%; justify-content: center; }
+
+/* اختيار المؤذن جنب مفتاح كل صلاة */
+.pt-row { gap: 6px; }
+.pt-time { font-size: 13px; }
+.pt-sw { padding: 0 8px; gap: 5px; }
+.pt-mz {
+  flex: none; max-width: 96px; display: inline-flex; align-items: center; gap: 4px;
+  height: 28px; padding: 0 8px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
+  font-size: 10.5px; font-family: inherit;
+}
+.pt-mz-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mz-list { display: flex; flex-direction: column; gap: 6px; padding: 4px 2px 12px; max-height: 60vh; overflow-y: auto; }
+.mz-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; padding: 11px 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  font-size: 13px; font-family: inherit; text-align: right;
+}
+.mz-row.is-on { border-color: var(--gold-soft); color: var(--gold-soft); background: rgba(212, 162, 76, .12); }
+.mz-mark { color: var(--gold-soft); }
+
+.pt-alerts-next { margin: 10px 0 0; font-size: 12px; color: var(--ink-2); }
+.pt-alerts-next-name { color: var(--gold-soft); font-weight: 600; }
+
+/* الوضع النهاري: بيتغلّب على بالِت A اللي تحت في الملف */
+html[data-theme='light'] {
+  --paper: #e6d8bd;
+  --surface: #f2e9d5;
+  --surface-2: #dccbaa;
+  --ink: #10201a;
+  --ink-2: #2f443a;
+  --muted: #66766c;
+  --line: #cbb894;
+  --accent: #0a4433;
+  --gold: #7f6118;
+  --gold-soft: #7f6118;
+  --highlight: #dbe5d5;
+  --primary: #1f6f5c;
+  color-scheme: light;
+}
+html[data-theme='light'] body { background: var(--paper); color: var(--ink); }
+
+/* الوضع النهاري: عناوين الكروت تبان واضحة على الخلفية الفاتحة */
+html[data-theme='light'] .hub-name { color: #3a2a0d; text-shadow: none; }
+html[data-theme='light'] .hub-banner { background: linear-gradient(150deg, #cdbd97, #efe4c9 88%); }
+html[data-theme='light'] .bnav { background: #f3e9d2; border-color: #cbb894; }
+html[data-theme='light'] .topbar { background: rgba(243, 233, 210, .92); }
+html[data-theme='light'] .hub-name {
+  background: none;
+  -webkit-text-fill-color: #3a2a0d;
+  color: #3a2a0d;
+}
+html[data-theme='light'] .subj-name {
+  background: none;
+  -webkit-text-fill-color: #3a2a0d;
+  color: #3a2a0d;
+  filter: none;
+}
+
+/* زرارين صغيرين للتنبيهات تحت التلات خانات */
+.pt-alerts-acts { display: flex; gap: 8px; margin-top: 10px; }
+.pt-alerts-acts .btn { flex: 1 1 0; height: 32px; padding: 0 8px; font-size: 11.5px; justify-content: center; }
+.pt-alerts-acts .btn.is-on { background: linear-gradient(135deg, var(--accent), #b8813a); border-color: var(--accent); color: #20160a; }
+
+/* الآية اللي بتتلا دلوقتي */
+.v.is-playing {
+  background: rgba(212, 162, 76, .16);
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgba(212, 162, 76, .35) inset;
+  transition: background-color .25s;
+}
+html[data-theme='light'] .v.is-playing { background: rgba(31, 111, 92, .14); box-shadow: 0 0 0 1px rgba(31, 111, 92, .3) inset; }
+
+/* أسهم السابق والتالي في شريط المشغّل */
+.p-step { font-size: 18px; line-height: 1; padding-bottom: 2px; }
+.player .p-btn.p-step { width: 34px; }

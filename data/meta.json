@@ -938,32 +938,38 @@
   {
    "id": "maher",
    "name": "الشيخ ماهر المعيقلي",
-   "base": "https://cdn.mp3quran.net/audio/maher-muaiqly/r1/"
+   "base": "https://cdn.mp3quran.net/audio/maher-muaiqly/r1/",
+   "ayahBase": "https://everyayah.com/data/MaherAlMuaiqly128kbps/"
   },
   {
    "id": "yasser",
    "name": "الشيخ ياسر الدوسري",
-   "base": "https://cdn.mp3quran.net/audio/yasser-dosari/r1/"
+   "base": "https://cdn.mp3quran.net/audio/yasser-dosari/r1/",
+   "ayahBase": "https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/"
   },
   {
    "id": "qatami",
    "name": "الشيخ ناصر القطامي",
-   "base": "https://cdn.mp3quran.net/audio/nasser-qatami/r1/"
+   "base": "https://cdn.mp3quran.net/audio/nasser-qatami/r1/",
+   "ayahBase": "https://everyayah.com/data/Nasser_Alqatami_128kbps/"
   },
   {
    "id": "abdulbasit",
    "name": "الشيخ عبد الباسط عبد الصمد",
-   "base": "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/"
+   "base": "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/",
+   "ayahBase": "https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/"
   },
   {
    "id": "husary",
    "name": "الشيخ محمود خليل الحصري",
-   "base": "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/"
+   "base": "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/",
+   "ayahBase": "https://everyayah.com/data/Husary_128kbps/"
   },
   {
    "id": "minshawi",
    "name": "الشيخ محمد صديق المنشاوي",
-   "base": "https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/"
+   "base": "https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/",
+   "ayahBase": "https://everyayah.com/data/Minshawy_Murattal_128kbps/"
   },
   {
    "id": "raad",
@@ -973,7 +979,8 @@
   {
    "id": "fares",
    "name": "الشيخ فارس عباد",
-   "base": "https://cdn.mp3quran.net/audio/fares-abbad/r1/"
+   "base": "https://cdn.mp3quran.net/audio/fares-abbad/r1/",
+   "ayahBase": "https://everyayah.com/data/Fares_Abbad_64kbps/"
   },
   {
    "id": "mishary",
