@@ -4,11 +4,13 @@
    التحديث: النسخة الجديدة بتشتغل على طول (skipWaiting + clients.claim)،
    والكاش القديم بيتمسح، والـHTML والبيانات بيجيبوا من الشبكة الأول. */
 
-const BUILD = '166';
+const BUILD = '167';
 const SHELL = 'quran-shell-v' + BUILD;
 const AUDIO = 'quran-audio-v1';
 const V = '?v=' + BUILD;
 
+/* في التثبيت بنخزّن القشرة الصغيرة بس — الباقي بيتخزّن بعد ما الصفحة تبقى جاهزة
+   وفاضية (رسالة warm)، عشان أول فتحة ما تتعبّاش بحمل تنزيل كبير. */
 const SHELL_FILES = [
   './',
   './assets/style.css' + V,
@@ -18,18 +20,21 @@ const SHELL_FILES = [
   './assets/prayer.js' + V,
   './assets/library.js' + V,
   './manifest.json',
+  './assets/icon.svg',
+  './assets/vendor/adhan.min.js',
+  './data/meta.json',
+];
+
+const WARM_FILES = [
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-192.png',
   './assets/icons/icon-maskable-512.png',
-  './assets/icon.svg',
-  './assets/vendor/adhan.min.js',
   './assets/fonts/amiri-quran.woff2',
   './assets/fonts/kufi-400.woff2',
   './assets/fonts/kufi-600.woff2',
   './assets/fonts/scheherazade.woff2',
   './assets/fonts/naskh.woff2',
-  './data/meta.json',
   './data/adhkar/all.json',
   './data/tafsir/index.json',
   './data/hadith/index.json',
@@ -148,6 +153,16 @@ self.addEventListener('fetch', (event) => {
 /* messages from the page: store or drop one audio file */
 self.addEventListener('message', (event) => {
   const data = event.data || {};
+  if (data.type === 'warm') {
+    event.waitUntil((async () => {
+      const cache = await caches.open(SHELL);
+      for (const f of WARM_FILES) {
+        if (await cache.match(f)) continue;
+        try { await cache.add(f); } catch (e) { /* الشبكة قطعت — بنكمل بعدين */ }
+      }
+    })());
+    return;
+  }
   if (data.type === 'zip-stream' && data.id && data.stream) {
     const entry = { stream: data.stream, name: data.name || 'mishkah.zip', size: Number(data.size) || 0 };
     const waiter = ZIP_WAIT.get(data.id);
