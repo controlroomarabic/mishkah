@@ -240,16 +240,24 @@
   const firedTags = new Set();
 
   function alertsOn() { return store.get(ALERT_KEY, false) === true; }
+  /* هل إحنا جوه تطبيق أندرويد (WebView)؟ */
+  function inApp() {
+    const ua = navigator.userAgent || '';
+    return /; wv\)/.test(ua) || !!window.MishkahApp;
+  }
+
   function canNotify() { return 'Notification' in window && Notification.permission === 'granted'; }
 
   function swReady() {
     return navigator.serviceWorker && navigator.serviceWorker.ready ? navigator.serviceWorker.ready : Promise.resolve(null);
   }
 
-  async function fireAlert(kind, label, prayerKey) {
-    const tag = `${kind.id}-${label}`;
-    if (firedTags.has(tag)) return;
-    firedTags.add(tag);
+  async function fireAlert(kind, label, prayerKey, preview) {
+    const tag = preview ? `${kind.id}-${label}-pv-${Date.now()}` : `${kind.id}-${label}`;
+    if (!preview) {
+      if (firedTags.has(tag)) return;
+      firedTags.add(tag);
+    }
     const reg = await swReady().catch(() => null);
     const opts = {
       body: kind.body,
@@ -452,10 +460,25 @@
       scheduleAlerts(loc);
       renderPrayerPage(loc);
     });
+    /* معاينة: بتطلق التنبيهات التلاتة من نفس مسار التنبيه الحقيقي */
+    const pvBtn = el('button', 'btn small pt-al-prev', 'معاينة');
+    pvBtn.type = 'button';
+    pvBtn.setAttribute('aria-label', 'معاينة التنبيهات الثلاثة');
+    pvBtn.addEventListener('click', () => {
+      const label = next ? next.label : 'الفجر';
+      const k = next ? next.k : 'fajr';
+      ALERT_KINDS.forEach((kind, i) => {
+        setTimeout(() => { fireAlert(kind, label, k, true); }, i * 1600);
+      });
+    });
     acts.append(onBtn, offBtn);
     box.appendChild(acts);
+    box.appendChild(pvBtn);
 
-    if (!alertsOn()) {
+    /* جوه تطبيق أندرويد الإشعارات بتتظبط من التطبيق نفسه، مش من إذن المتصفح */
+    if (inApp()) {
+      box.appendChild(el('p', 'pt-alerts-note', 'التنبيهات بتتظبط من تطبيق مشكاة — نفس المفاتيح والمواعيد هنا وهناك.'));
+    } else if (!alertsOn()) {
       box.appendChild(el('p', 'pt-alerts-note', 'التنبيهات مقفولة — مفاتيح الصلوات محفوظة وبتشتغل أول ما تشغّلها.'));
     } else if (!canNotify()) {
       box.appendChild(el('p', 'pt-alerts-note', 'التنبيهات مقفولة من إعدادات المتصفح.'));
@@ -468,10 +491,10 @@
   function renderPrayerPage(loc) {
     document.title = 'الصلاة — مشكاة';
     const page = el('div', 'page');
-    page.appendChild(sectionHead('الصلاة', 'المواقيت · الأذان · السنن · الأدعية', '#/'));
+    page.appendChild(sectionHead('الصلاة', 'المواقيت · الأذان · السنن · الأدعية · ختمة الصلاة', '#/'));
 
     /* شرايط التابات: واضحة وكبيرة، وبتفضل ثابتة فوق */
-    const TABS = [['times', 'المواقيت'], ['adhan', 'الأذان'], ['sunan', 'السنن'], ['duas', 'الأدعية']];
+    const TABS = [['times', 'المواقيت'], ['adhan', 'الأذان'], ['sunan', 'السنن'], ['duas', 'الأدعية'], ['khatma', 'ختمة الصلاة']];
     const strip = el('div', 'pt-tabs');
     const panels = {};
     TABS.forEach(([k, label]) => {
@@ -567,13 +590,11 @@
       panels.times.appendChild(alertsSlot);
       scheduleAlerts(loc);
 
-      const method = el('div', 'pt-method');
-      method.appendChild(el('p', 'pt-method-h', 'طريقة الحساب'));
+      const method = el('div', 'pt-method pt-method-strip');
       [
-        'الهيئة المصرية العامة للمسح: الفجر ١٩٫٥°، العشاء ١٧٫٥°، والعصر على مذهب الشافعي.',
-        `الإحداثيات: ${coordsText(loc.lat, loc.lon)}${loc.acc ? ' (دقة حوالي ' + ar(loc.acc) + ' متر)' : ''}.`,
-        `المنطقة الزمنية: ${DEVICE_TZ} · ${offsetText()} — محسوبة من تاريخ الجهاز نفسه، فالتوقيت الصيفي والشتوي بيتظبط لوحده.`,
-        'الحساب بيتم على جهازك بدون أي طلب على الشبكة، فالمواقيت بتشتغل والنت واقف.',
+        'طريقة الحساب: الهيئة المصرية العامة للمساحة · مذهب الشافعي',
+        `الإحداثيات: ${coordsText(loc.lat, loc.lon)}`,
+        `المنطقة الزمنية: ${DEVICE_TZ} · ${offsetText()}`,
       ].forEach((t) => method.appendChild(el('p', 'pt-method-line', t)));
       panels.times.appendChild(method);
 
@@ -638,6 +659,7 @@
     });
     sunBox.appendChild(sunTable);
     sunBox.appendChild(el('p', 'pt-method-line', 'السنن الرواتب المؤكدة اثنتا عشرة ركعة: ركعتان قبل الفجر، وأربع قبل الظهر وركعتان بعده، وركعتان بعد المغرب، وركعتان بعد العشاء.'));
+
     panels.sunan.appendChild(sunBox);
 
     /* أدعية قبل الصلاة وبعدها */
@@ -645,21 +667,65 @@
     duaBox.appendChild(el('h2', 'lib-sec-h', 'أدعية قبل الصلاة وبعدها'));
     const duaList = el('div', 'dua-list');
     [
-      ['بعد الأذان', 'اللهم رب هذه الدعوة التامة والصلاة القائمة، آت محمدًا الوسيلة والفضيلة، وابعثه مقامًا محمودًا الذي وعدته.'],
-      ['بعد الأذان', 'وأنا أشهد أن لا إله إلا الله وحده لا شريك له، وأن محمدًا عبده ورسوله، رضيت بالله ربًا وبالإسلام دينًا وبمحمد نبيًا.'],
-      ['عند الشروع في الصلاة', 'سبحانك اللهم وبحمدك، وتبارك اسمك، وتعالى جدك، ولا إله غيرك.'],
-      ['بعد السلام', 'أستغفر الله، أستغفر الله، أستغفر الله. اللهم أنت السلام ومنك السلام، تباركت يا ذا الجلال والإكرام.'],
-      ['بعد السلام', 'لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير، اللهم لا مانع لما أعطيت ولا معطي لما منعت ولا ينفع ذا الجد منك الجد.'],
-      ['تسبيح بعد الصلاة', 'سبحان الله ثلاثًا وثلاثين، والحمد لله ثلاثًا وثلاثين، والله أكبر ثلاثًا وثلاثين، ثم: لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير.'],
-      ['آية الكرسي', 'تُقرأ بعد كل صلاة، وهي في سورة البقرة الآية ٢٥٥، وتجدها كاملة في المصحف داخل الموقع.']
+      ['بعد الأذان', 'اللهم رب هذه الدعوة التامة والصلاة القائمة، آت محمدًا الوسيلة والفضيلة، وابعثه مقامًا محمودًا الذي وعدته.', 'https://www.hisnmuslim.com/audio/ar/25.mp3'],
+      ['بعد الأذان', 'وأنا أشهد أن لا إله إلا الله وحده لا شريك له، وأن محمدًا عبده ورسوله، رضيت بالله ربًا وبالإسلام دينًا وبمحمد نبيًا.', 'https://www.hisnmuslim.com/audio/ar/23.mp3'],
+      ['عند الشروع في الصلاة', 'سبحانك اللهم وبحمدك، وتبارك اسمك، وتعالى جدك، ولا إله غيرك.', 'https://www.hisnmuslim.com/audio/ar/28.mp3'],
+      ['بعد السلام', 'أستغفر الله، أستغفر الله، أستغفر الله. اللهم أنت السلام ومنك السلام، تباركت يا ذا الجلال والإكرام.', 'https://www.hisnmuslim.com/audio/ar/66.mp3'],
+      ['بعد السلام', 'لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير، اللهم لا مانع لما أعطيت ولا معطي لما منعت ولا ينفع ذا الجد منك الجد.', 'https://www.hisnmuslim.com/audio/ar/67.mp3'],
+      ['تسبيح بعد الصلاة', 'سبحان الله ثلاثًا وثلاثين، والحمد لله ثلاثًا وثلاثين، والله أكبر ثلاثًا وثلاثين، ثم: لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير.', 'https://www.hisnmuslim.com/audio/ar/69.mp3'],
+      ['آية الكرسي', 'اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَنْ ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ.', 'https://www.hisnmuslim.com/audio/ar/71.mp3']
     ].forEach((d) => {
       const c = el('div', 'dua-card');
       c.appendChild(el('span', 'dua-t', d[0]));
       c.appendChild(el('span', 'dua-b', d[1]));
+      const rb = window.readButton({ url: d[2], title: d[0] });
+      if (rb) {
+        const row = el('div', 'dua-acts');
+        row.appendChild(rb);
+        c.appendChild(row);
+      }
       duaList.appendChild(c);
     });
     duaBox.appendChild(duaList);
     panels.duas.appendChild(duaBox);
+
+    (function buildKhatma() {
+      const box = el('div', 'dua-box');
+      box.appendChild(el('p', 'dua-h', 'ختمة الصلاة'));
+      const note = el('p', 'adm-mini', 'اتقالت بعد السلام من الصلاة المفروضة، بالترتيب.');
+      box.appendChild(note);
+      const list = el('div', 'kh-list');
+      box.appendChild(list);
+      panels.khatma.appendChild(box);
+      fetch('data/khatma.json').then((r) => r.json()).then((d) => {
+        (d.items || []).forEach((it, i) => {
+          const card = el('div', 'kh-card');
+          const top = el('div', 'kh-top');
+          top.appendChild(el('span', 'kh-num', ar(i + 1)));
+          top.appendChild(el('span', 'kh-r', it.r > 1 ? ar(it.r) + ' مرة' : 'مرة واحدة'));
+          if (it.au) {
+            const rb = window.readButton({ url: it.au, title: it.t.slice(0, 40) });
+            if (rb) top.appendChild(rb);
+          }
+          card.appendChild(top);
+          card.appendChild(el('p', 'kh-t', it.t));
+          if (it.n) card.appendChild(el('p', 'kh-note', it.n));
+          if (it.r > 1) {
+            let n = 0;
+            const cbtn = el('button', 'btn small kh-count', '٠ / ' + ar(it.r));
+            cbtn.type = 'button';
+            cbtn.addEventListener('click', () => {
+              n += 1;
+              if (n > it.r) n = 0;
+              cbtn.textContent = n === it.r ? 'خلصت ✓' : ar(n) + ' / ' + ar(it.r);
+              cbtn.classList.toggle('is-done', n === it.r);
+            });
+            card.appendChild(cbtn);
+          }
+          list.appendChild(card);
+        });
+      }).catch(() => { note.textContent = 'مش قادرين نحمّل الأذكار دلوقتي.'; });
+    })();
 
     page.appendChild(strip);
     TABS.forEach(([k]) => page.appendChild(panels[k]));
@@ -788,17 +854,10 @@
 
   /* ---------- الشريط والتاريخ فوق ---------- */
 
+  const TICKER_TEXT = 'اللهم صل وسلم وبارك على سيدنا محمد وعلى آله وصحبه أجمعين.';
+
   function tickerLine() {
-    const now = new Date();
-    const bits = [];
-    const loc = savedLoc();
-    if (loc) {
-      const pt = timesFor(loc.lat, loc.lon, now);
-      const next = nextPrayer(pt, now);
-      if (next) bits.push(`الصلاة القادمة: ${next.label} ${fmtTime(next.d)}`);
-      if (loc.place) bits.push(loc.place);
-    }
-    return bits.join(' · ');
+    return TICKER_TEXT;
   }
 
   function paintDates() {
@@ -818,10 +877,7 @@
       }
       if (ticker) ticker.hidden = false;
       track.replaceChildren();
-      for (let i = 0; i < 2; i++) {
-        const s = el('span', 'ticker-item', text);
-        track.appendChild(s);
-      }
+      for (let i = 0; i < 4; i++) track.appendChild(el('span', 'ticker-item', text + ' - '));
     }
   }
 
@@ -873,13 +929,9 @@
 
     const foot = el('div', 'hp-foot');
     foot.appendChild(el('span', 'hp-ims', `الإمساك ${fmtTime(pt.fajr)} · الإفطار ${fmtTime(pt.maghrib)}`));
-    const links = el('span', 'hp-links');
-    const a1 = el('a', 'hp-link', 'كل المواقيت');
+    const a1 = el('a', 'hp-chip', 'كل المواقيت');
     a1.href = '#/prayer';
-    const a2 = el('a', 'hp-link', 'امساكية رمضان');
-    a2.href = '#/imsakiya';
-    links.append(a1, a2);
-    foot.appendChild(links);
+    foot.appendChild(a1);
     wrap.appendChild(foot);
     return wrap;
   }
@@ -890,7 +942,12 @@
 
   const baseRoute = typeof routeExtra === 'function' ? routeExtra : function () { return false; };
   window.routeExtra = function (path, p) {
-    if (path === '/prayer') { renderPrayerPage(savedLoc()); return true; }
+    if (path === '/prayer' || path.indexOf('/prayer/') === 0) {
+      const t = path.split('/')[2];
+      if (t && ['times', 'adhan', 'sunan', 'duas', 'khatma'].indexOf(t) > -1) prayerTab = t;
+      renderPrayerPage(savedLoc());
+      return true;
+    }
     if (path === '/imsakiya' || path.startsWith('/imsakiya/')) {
       const y = +(path.split('/')[2] || IMS_YEARS[0]);
       renderImsakiya(savedLoc(), IMS_YEARS.includes(y) ? y : IMS_YEARS[0]);

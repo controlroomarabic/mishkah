@@ -63,6 +63,7 @@ const ICON = {
   moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5Z"/></svg>',
   sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></svg>',
   download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11m0 0 4-4m-4 4-4-4M4.5 17.5v1a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-1"/></svg>',
+  list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.6" cy="6.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.6" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.6" cy="17.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
 };
 
 /* ---------- state ---------- */
@@ -110,6 +111,7 @@ function applyFont() {
 /* ---------- audio ---------- */
 
 const audio = new Audio();
+try { window.__audio = audio; } catch (e) {}
 audio.preload = 'metadata';
 
 const player = { on: false, n: 0, loading: false, failed: false, saved: false, recName: null, generic: null, btn: null, follow: null };
@@ -138,7 +140,8 @@ function reciterUrl(r, n) {
 }
 function reciterLabel(r) {
   const c = reciterCount(r);
-  return c < 114 ? `${r.name} — ${toAr(c)} سورة` : r.name;
+  const sync = r.ayahBase ? ' · آية بآية' : '';
+  return (c < 114 ? `${r.name} — ${toAr(c)} سورة` : r.name) + sync;
 }
 
 function surahAudioSrc(n) {
@@ -161,6 +164,47 @@ function markAyah(a) {
     try { span.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { span.scrollIntoView(); }
   }
 }
+
+/* تقسيم آيات السورة لصفحات على مقاس الشاشة الحالي:
+   الصفحة = اللي بيبان منها في شاشة واحدة */
+function ayatPages(all) {
+  if (!all || !all.length) return [];
+  const vh = Math.max(320, window.innerHeight - 170);
+  const pages = [];
+  let start = 0;
+  let top = all[0].offsetTop;
+  for (let i = 1; i < all.length; i++) {
+    const t = all[i].offsetTop;
+    if (t - top >= vh) { pages.push([start, i - 1]); start = i; top = t; }
+  }
+  pages.push([start, all.length - 1]);
+  return pages;
+}
+
+/* من العارض: نوجّه التلاوة لأول آية في الصفحة (محتاج قارئ عنده ملف لكل آية) */
+window.playAyahAt = function (n, a, autoplay) {
+  if (!meta) return false;
+  const r = reciter();
+  if (!r || !r.ayahBase || !reciterHas(r, n)) return false;
+  const v = Math.max(1, Math.min(a || 1, meta.surahs[n - 1].verses));
+  player.generic = null;
+  player.on = true;
+  player.n = n;
+  player.loading = true;
+  player.failed = false;
+  player.saved = false;
+  player.recName = null;
+  if (savedObjectUrl) { URL.revokeObjectURL(savedObjectUrl); savedObjectUrl = null; }
+  player.follow = { n, a: v };
+  audio.src = ayahSrc(r, n, v);
+  if (autoplay) {
+    const pr = audio.play();
+    if (pr && pr.catch) pr.catch(() => { player.loading = false; paintPlayer(); });
+  }
+  paintPlayer();
+  paintTimes();
+  return true;
+};
 
 function paintPlayer() {
   const bar = $('#player');
@@ -197,16 +241,86 @@ function paintPlayer() {
   toggle.setAttribute('aria-label', audio.paused ? 'تشغيل' : 'إيقاف مؤقت');
 }
 
+/* السحب على شريط التقدّم: القراءة بتمشي مع الإصبع */
+const scrub = { on: false, a: 0, t: 0 };
+
+function scrollAyahTo(node) {
+  if (!node) return;
+  const y = node.getBoundingClientRect().top + window.scrollY - 96;
+  window.scrollTo(0, Math.max(0, y));
+}
+
+function highlightOnly(a) {
+  document.querySelectorAll('.v.is-playing').forEach((v) => v.classList.remove('is-playing'));
+  const span = document.getElementById('a' + a);
+  if (span) span.classList.add('is-playing');
+  return span;
+}
+
+/* معاينة وقت السحب من غير ما نلمس الصوت */
+function previewAyah(a) {
+  if (view.type === 'pdfview') {
+    if (typeof window.pdfGotoAyah === 'function' && player.follow) window.pdfGotoAyah(player.follow.n, a, false);
+    return;
+  }
+  scrollAyahTo(highlightOnly(a));
+}
+
+function jumpToAyah(a) {
+  if (!player.follow) return;
+  const r = reciter();
+  const n = player.follow.n;
+  const total = meta.surahs[n - 1].verses;
+  const v = Math.max(1, Math.min(a, total));
+  if (!r || !r.ayahBase || !reciterHas(r, n)) return;
+  player.follow = { n, a: v };
+  audio.src = ayahSrc(r, n, v);
+  markAyah(v);
+  const pr = audio.play();
+  if (pr && pr.catch) pr.catch(() => {});
+  paintPlayer();
+  paintTimes();
+  if (view.type === 'pdfview' && typeof window.pdfGotoAyah === 'function') window.pdfGotoAyah(n, v, false);
+}
+
+/* قارئ بملف واحد للسورة: السحب بيحرّك الصوت بالثانية، والقراءة بتتحرك بالنسبة */
+function previewByTime(frac) {
+  const n = (player.follow && player.follow.n) || player.n;
+  if (!n) return;
+  const total = meta.surahs[n - 1].verses;
+  if (!total) return;
+  const a = Math.max(1, Math.min(total, Math.round(frac * (total - 1)) + 1));
+  if (view.type === 'pdfview') {
+    if (typeof window.pdfGotoAyah === 'function') window.pdfGotoAyah(n, a, false);
+    return;
+  }
+  const span = document.getElementById('a' + a);
+  if (!span) return;
+  document.querySelectorAll('.v.is-playing').forEach((v) => v.classList.remove('is-playing'));
+  scrollAyahTo(span);
+}
+
 function paintTimes() {
   const seek = $('#p-seek');
   const cur = $('#p-cur');
   const dur = $('#p-dur');
   if (!seek) return;
+  /* قارئ عنده ملف لكل آية: الشريط بيقيس السورة كلها بالآيات */
+  if (player.on && !player.generic && player.follow) {
+    const total = meta.surahs[player.follow.n - 1].verses;
+    if (!scrub.on) {
+      const f = total > 1 ? (player.follow.a - 1) / (total - 1) : 0;
+      seek.value = String(Math.round(f * 1000));
+    }
+    cur.textContent = 'آية ' + toAr(scrub.on ? scrub.a : player.follow.a);
+    dur.textContent = 'من ' + toAr(total);
+    return;
+  }
   const d = isFinite(audio.duration) ? audio.duration : 0;
   const t = audio.currentTime || 0;
   dur.textContent = clock(d);
-  cur.textContent = clock(t);
-  seek.value = d ? String(Math.round((t / d) * 1000)) : '0';
+  cur.textContent = clock(scrub.on ? scrub.t : t);
+  if (!scrub.on) seek.value = d ? String(Math.round((t / d) * 1000)) : '0';
 }
 
 function playSurah(n, fromAyah) {
@@ -219,6 +333,7 @@ function playSurah(n, fromAyah) {
   player.failed = false;
   player.saved = false;
   player.recName = null;
+  player.recId = null;
   if (savedObjectUrl) { URL.revokeObjectURL(savedObjectUrl); savedObjectUrl = null; }
   const r = reciter();
   if (r && r.ayahBase && reciterHas(r, n)) {
@@ -251,6 +366,7 @@ function playGeneric(title, sub, url, btn) {
   player.failed = false;
   player.saved = false;
   player.recName = null;
+  player.recId = null;
   if (savedObjectUrl) { URL.revokeObjectURL(savedObjectUrl); savedObjectUrl = null; }
   audio.src = url;
   const pr = audio.play();
@@ -272,6 +388,7 @@ function playSurahByReciter(n, r) {
   player.failed = false;
   player.saved = false;
   player.recName = r.name;
+  player.recId = r.id;
   if (savedObjectUrl) { URL.revokeObjectURL(savedObjectUrl); savedObjectUrl = null; }
   audio.src = reciterUrl(r, n);
   const p = audio.play();
@@ -280,12 +397,95 @@ function playSurahByReciter(n, r) {
   paintTimes();
 }
 
+/* ---------- زرار قراءة/إيقاف لكل كارت بيتقرأ، مع حفظ مكان الوقوف ---------- */
+const readPos = Object.create(null);
+const readPaints = [];
+let readCur = '';
+
+function readIsOn(url) {
+  return !!url && readCur === url && !audio.paused;
+}
+
+window.readToggle = function (url, text, title) {
+  if (url) {
+    if (readCur === url) {
+      if (audio.paused) { const p = audio.play(); if (p && p.catch) p.catch(() => {}); }
+      else audio.pause();
+      return;
+    }
+    readPos[readCur] = audio.currentTime || readPos[readCur] || 0;
+    player.generic = { title: title || '', sub: 'حمد الدريهم', url: url };
+    player.btn = null;
+    player.on = true;
+    player.loading = true;
+    player.failed = false;
+    player.recId = null;
+    if (savedObjectUrl) { URL.revokeObjectURL(savedObjectUrl); savedObjectUrl = null; }
+    audio.src = url;
+    readCur = url;
+    const resume = readPos[url] || 0;
+    const onMeta = () => {
+      if (resume > 0) { try { audio.currentTime = resume; } catch (e) {} }
+      audio.removeEventListener('loadedmetadata', onMeta);
+    };
+    audio.addEventListener('loadedmetadata', onMeta);
+    const p = audio.play();
+    if (p && p.catch) p.catch(() => {});
+    paintPlayer();
+    return;
+  }
+  /* مفيش صوت بشري لهذا النص: مفيش زرار، ومش بنشغّل صوت آلي */
+};
+
+audio.addEventListener('timeupdate', () => { if (readCur) readPos[readCur] = audio.currentTime; });
+
+window.readButton = function (opts) {
+  if (!opts || !opts.url) return null; /* زرار الصوت للتسجيلات البشرية بس */
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'btn small read-btn';
+  const paint = () => {
+    const on = readIsOn(opts.url);
+    b.innerHTML = (typeof ICON !== 'undefined' ? (on ? ICON.pause : ICON.play) : '') +
+      '<span>' + (on ? 'إيقاف' : 'استماع') + '</span>';
+    b.classList.toggle('is-on', on);
+  };
+  b.addEventListener('click', () => {
+    window.readToggle(opts.url, opts.text, opts.title);
+    setTimeout(paint, 200);
+  });
+  if (window.onCardListenChange) window.onCardListenChange(paint);
+  readPaints.push(paint);
+  audio.addEventListener('play', paint);
+  audio.addEventListener('pause', paint);
+  paint();
+  return b;
+};
+
+/* ---------- زرار الاستماع في كروت القراء: تشغيل/إيقاف ---------- */
+const cardListeners = new Set();
+function paintCardButtons() {
+  cardListeners.forEach((fn) => { try { fn(); } catch (e) {} });
+}
+window.onCardListenChange = (fn) => { cardListeners.add(fn); return () => cardListeners.delete(fn); };
+window.clearCardListeners = () => cardListeners.clear();
+window.cardIsPlaying = (recId, n) => !!(
+  !audio.paused && player.on && !player.failed && !player.generic
+  && player.recId === recId && player.n === n
+);
+window.cardTogglePlay = () => {
+  if (audio.paused) { const pr = audio.play(); if (pr && pr.catch) pr.catch(() => {}); }
+  else audio.pause();
+};
+['play', 'pause', 'ended', 'playing', 'loadstart', 'emptied'].forEach((ev) => audio.addEventListener(ev, paintCardButtons));
+
 function stopAudio() {
   if (player.btn) { player.btn.innerHTML = ICON.play; player.btn = null; }
   player.generic = null;
   if (savedObjectUrl) { URL.revokeObjectURL(savedObjectUrl); savedObjectUrl = null; }
   player.saved = false;
   player.recName = null;
+  player.recId = null;
   audio.pause();
   audio.removeAttribute('src');
   audio.load();
@@ -491,7 +691,21 @@ async function dlRun(job, url, filename) {
   setTimeout(() => { if (job.btn && job.state === 'done') { job.btn.textContent = ''; job.btn.innerHTML = ICON.download; } }, 2200);
 }
 
+/* جوه WebView التحميل بالـblob مش بيوصل؛ بنسلّم الملف للتطبيق كرابط مباشر */
+function inWebView() {
+  return /; wv\)/.test(navigator.userAgent || '');
+}
+
 async function dlToggle(url, filename, btn, mime) {
+  if (inWebView()) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.setAttribute('download', filename || '');
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    return;
+  }
   const key = dlKey(url, filename);
   let job = dlJobs.get(key);
   if (!job) {
@@ -678,6 +892,17 @@ function route() {
       return;
     }
   }
+  if (path === '/admin') {
+    if (typeof window.renderAdmin === 'function') { window.renderAdmin(); return; }
+    if (!window.__adminLoading) {
+      window.__adminLoading = true;
+      const sc = document.createElement('script');
+      sc.src = 'assets/admin.js';
+      sc.onload = () => { window.__adminLoaded = true; window.renderAdmin(); };
+      document.head.appendChild(sc);
+    }
+    return;
+  }
   if (path === '/search') {
     renderSearch(params.get('q') || '');
     return;
@@ -707,25 +932,7 @@ function renderIndex() {
   intro.appendChild(bis);
   page.appendChild(intro);
 
-  if (pos && pos.n >= 1 && pos.n <= 114) {
-    const info = meta.surahs[pos.n - 1];
-    const card = el('a', 'continue-card');
-    card.href = `#/s/${pos.n}?a=${pos.a || 1}`;
-    const icon = el('span', 'cc-icon');
-    icon.innerHTML = ICON.bookmark;
-    const txt = el('span');
-    txt.appendChild(el('span', 'cc-label', 'أكمل القراءة'));
-    txt.appendChild(el('span', 'cc-where', `سورة ${info.name} · الآية ${toAr(pos.a || 1)}`));
-    card.append(icon, txt);
-    page.appendChild(card);
-  }
-
-  const cta = el('a', 'dl-cta');
-  cta.href = '#/downloads';
-  cta.innerHTML = ICON.download;
-  cta.appendChild(el('span', 'cta-text', 'تحميل الصوتيات — استماع وتحميل لكل قارئ'));
-  page.appendChild(cta);
-
+  /* اتشال بلوك «أكمل القراءة» وبلوك «تحميل الصوتيات» من فوق */
   const head = el('div', 'section-head');
   head.appendChild(el('h2', null, 'السور'));
   head.appendChild(el('span', 'count', `١١٤ سورة · ${verseLabel(6236)}`));
@@ -782,27 +989,6 @@ async function renderSurah(n, targetAyah) {
 
   let syncAvail = null;
   const tools = el('div', 'surah-tools');
-  const pick = el('label', 'rec-pick');
-  pick.appendChild(el('span', 'rec-label', 'القارئ'));
-  const select = document.createElement('select');
-  select.id = 'reciter';
-  select.setAttribute('aria-label', 'اختيار القارئ');
-  meta.reciters.forEach((r) => {
-    const opt = document.createElement('option');
-    opt.value = r.id;
-    opt.textContent = reciterLabel(r);
-    if (r.id === reciter().id) opt.selected = true;
-    select.appendChild(opt);
-  });
-  select.addEventListener('change', () => {
-    reciterId = select.value;
-    store.set('quran.reciter', reciterId);
-    if (player.on && player.n === n && !reciterHas(reciter(), n)) stopAudio();
-    else if (player.on && !audio.paused && reciterHas(reciter(), player.n)) playSurah(player.n);
-    if (syncAvail) syncAvail();
-  });
-  pick.appendChild(select);
-  tools.appendChild(pick);
 
   if (typeof QURAN_FONTS !== 'undefined') {
     const facePick = el('label', 'rec-pick');
@@ -824,70 +1010,32 @@ async function renderSurah(n, targetAyah) {
   }
 
   const acts = el('div', 'surah-acts');
-  const readBtn = el('a', 'btn');
-  readBtn.href = '#/pdf/view/quran-' + pdfPartFor(n);
-  readBtn.innerHTML = ICON.book + '<span>قراءة</span>';
-  acts.appendChild(readBtn);
-
-  const playAll = el('button', 'btn', null);
+  const playAll = el('button', 'btn gold rc-listen', null);
   playAll.type = 'button';
   playAll.addEventListener('click', () => {
-    if (!reciterHas(reciter(), n)) return;
-    if (player.on && player.n === n) {
-      if (audio.paused) audio.play(); else audio.pause();
+    if (player.on && player.n === n && !player.generic) {
+      if (audio.paused) audio.play().catch(() => {}); else audio.pause();
       return;
     }
-    playSurah(n);
+    const go = (rid) => {
+      reciterId = rid;
+      store.set('quran.reciter', rid);
+      if (reciterHas(reciter(), n)) playSurah(n);
+    };
+    if (typeof window.openReciterPicker === 'function') window.openReciterPicker(reciter().id, (x) => go(x.id));
+    else go(reciter().id);
   });
   acts.appendChild(playAll);
-
-  const dlBtn = el('button', 'btn', null);
-  dlBtn.type = 'button';
-  dlBtn.innerHTML = ICON.download + '<span>تحميل</span>';
-  dlBtn.addEventListener('click', () => openDownloadSheet());
-  acts.appendChild(dlBtn);
   tools.appendChild(acts);
 
-  /* تحميل واحد بس، وجواه اختيار: صوت أو PDF */
-  function openDownloadSheet() {
-    const sheet = el('div', 'sheet');
-    const panel = el('div', 'sheet-panel');
-    const head2 = el('div', 'sheet-head');
-    head2.appendChild(el('span', 'sheet-where', 'تحميل سورة ' + info.name));
-    const close = el('button', 'sheet-close', '✕');
-    close.type = 'button';
-    close.setAttribute('aria-label', 'إغلاق');
-    close.addEventListener('click', () => sheet.remove());
-    head2.appendChild(close);
-    panel.appendChild(head2);
-
-    const list = el('div', 'dl-choice');
-    const audioOpt = el('button', 'btn gold dl-choice-btn');
-    audioOpt.type = 'button';
-    audioOpt.innerHTML = ICON.download + '<span>السورة صوت (MP3)</span>';
-    audioOpt.addEventListener('click', () => {
-      sheet.remove();
-      if (reciterHas(reciter(), n)) downloadSurah(n, dlBtn);
-    });
-    const pdfOpt = el('a', 'btn dl-choice-btn');
-    pdfOpt.href = 'data/pdf/quran-' + pdfPartFor(n) + '.pdf';
-    if (!isIOS()) pdfOpt.setAttribute('download', '');
-    pdfOpt.innerHTML = ICON.book + '<span>السورة PDF</span>';
-    pdfOpt.addEventListener('click', () => setTimeout(() => sheet.remove(), 400));
-    list.append(audioOpt, pdfOpt);
-    panel.appendChild(list);
-
-    sheet.appendChild(panel);
-    sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.remove(); });
-    document.body.appendChild(sheet);
-  }
-
   syncAvail = () => {
-    const ok = reciterHas(reciter(), n);
-    playAll.disabled = !ok;
-    playAll.innerHTML = ok ? ICON.play + '<span>استماع</span>' : '<span>مش متاحة للقارئ ده</span>';
+    const on = player.on && player.n === n && !player.generic && !audio.paused;
+    playAll.innerHTML = (on ? ICON.pause : ICON.play) + '<span>' + (on ? 'إيقاف' : 'استماع') + '</span>';
+    playAll.setAttribute('aria-label', (on ? 'إيقاف' : 'استماع') + ' سورة ' + info.name);
+    playAll.setAttribute('aria-pressed', on ? 'true' : 'false');
   };
   syncAvail();
+  if (window.onCardListenChange) window.onCardListenChange(syncAvail);
 
   head.appendChild(tools);
   reader.appendChild(head);
@@ -995,128 +1143,107 @@ async function renderDownloads(rid) {
   const hue = meta.reciters.findIndex((x) => x.id === r.id) % 5;
 
   const head = el('header', 'rc-head');
-  const top = el('div', 'rc-top');
-  const photo = el('div', 'rc-photo rc-hue-' + hue);
-  photo.setAttribute('aria-hidden', 'true');
-  photo.appendChild(el('span', 'rc-photo-name', shortName));
-  const idBox = el('div', 'rc-id');
-  idBox.appendChild(el('h1', 'rc-name', r.name));
-  idBox.appendChild(el('p', 'rc-sub', 'استماع وتحميل'));
-  const savedLabel = el('p', 'rc-saved', '');
-  idBox.appendChild(savedLabel);
-  top.append(photo, idBox);
-  head.appendChild(top);
+
+  /* ١ اسم الشيخ في نص الكارت، وجنبه صورته */
+  const topRow = el('div', 'rc-toprow');
+  const avatar = el('span', 'rc-avatar rc-hue-' + hue);
+  const avatarImg = document.createElement('img');
+  avatarImg.className = 'rc-avatar-img';
+  avatarImg.src = 'assets/portraits/rec-' + r.id + '.jpg';
+  avatarImg.alt = '';
+  avatarImg.addEventListener('error', () => avatarImg.remove());
+  avatar.appendChild(avatarImg);
+  topRow.append(el('h1', 'rc-name', r.name), avatar);
+  head.appendChild(topRow);
+
+  /* ٢ تغيير القارئ: بلوك ذهبي زي بلوك السورة */
+  const picker = el('button', 'rc-pic-tile rc-change-tile');
+  picker.type = 'button';
+  picker.innerHTML = '<span class="rc-pic-lbl">تغيير القارئ</span><span class="rc-pic-nm">' + r.name.replace(/^الشيخ\s+/, '') + '</span>';
+  picker.setAttribute('aria-label', 'تغيير القارئ — الحالي ' + r.name);
+  picker.addEventListener('click', () => {
+    if (typeof window.openReciterPicker !== 'function') return;
+    window.openReciterPicker(r.id, (x) => { location.hash = '#/downloads?r=' + x.id; });
+  });
+  head.appendChild(picker);
 
   const avail = reciterSurahs(r) || meta.surahs.map((x) => x.n);
-  const availCount = avail.length;
   const urlFor = (n) => reciterUrl(r, n);
 
-  const picker = el('div', 'rc-change');
-  const pickLabel = el('label', 'rc-change-label', 'تغيير القارئ');
-  pickLabel.setAttribute('for', 'rc-change-select');
-  const pickSel = el('select', 'rc-change-select');
-  pickSel.id = 'rc-change-select';
-  meta.reciters.forEach((x) => {
-    const o = el('option', null, x.name);
-    o.value = x.id;
-    if (x.id === r.id) o.selected = true;
-    pickSel.appendChild(o);
-  });
-  pickSel.addEventListener('change', () => { location.hash = '#/downloads?r=' + pickSel.value; });
-  picker.append(pickLabel, pickSel);
-
-
   const ctl = el('div', 'rc-ctl');
-  const pickWrap = el('label', 'rc-pick-wrap');
-  pickWrap.appendChild(el('span', 'rc-pick-label', 'السورة'));
-  const pick = el('select', 'rc-pick');
-  pick.id = 'rc-pick';
-  meta.surahs.filter((s) => avail.indexOf(s.n) >= 0).forEach((s) => {
-    const o = el('option', null, `${toAr(s.n)}. ${s.name}`);
-    o.value = String(s.n);
-    pick.appendChild(o);
-  });
   const pos = store.get('quran.pos', null);
-  pick.value = String(pos && avail.indexOf(pos.n) >= 0 ? pos.n : avail[0]);
-  pickWrap.appendChild(pick);
-  const chip = el('span', 'rc-chip', '');
-  pickWrap.appendChild(chip);
-  ctl.appendChild(pickWrap);
+  let curN = (pos && avail.indexOf(pos.n) >= 0) ? pos.n : avail[0];
 
+  /* ٣ السورة: بلوك بندوس عليه يفتح «كل السور» ونختار */
+  const picTile = el('button', 'rc-pic-tile');
+  picTile.type = 'button';
+  const paintTile = () => {
+    const nm = meta.surahs[curN - 1].name;
+    picTile.innerHTML = '<span class="rc-pic-lbl">السورة</span><span class="rc-pic-nm">سورة ' + nm + '</span>';
+    picTile.setAttribute('aria-label', 'السورة — اختيار السورة، الحالية سورة ' + nm);
+  };
+  picTile.addEventListener('click', () => {
+    if (typeof window.openSurahPicker !== 'function') return;
+    window.openSurahPicker(curN, (s2) => { curN = s2.n; paintTile(); paintDl(); });
+  });
+  ctl.appendChild(picTile);
+
+  /* ٤ تحميل بس */
   const btns = el('div', 'rc-btns');
-  const listenBtn = el('button', 'btn gold rc-listen', 'استماع');
-  listenBtn.type = 'button';
-  const saveBtn = el('button', 'btn rc-save', 'تحميل');
-  saveBtn.type = 'button';
-  btns.append(listenBtn, saveBtn);
+  const dlBtn = el('button', 'btn gold rc-dl', null);
+  dlBtn.type = 'button';
+  btns.appendChild(dlBtn);
+
+  /* تحت زرار التحميل: تحمّل صوت ولا PDF */
+  let fmt = 'audio';
+  const fmtRow = el('div', 'rc-fmt');
+  const fmtAudio = el('button', 'rc-fmt-btn is-on', null);
+  fmtAudio.type = 'button';
+  fmtAudio.innerHTML = ICON.download + '<span>صوت</span>';
+  const fmtPdf = el('button', 'rc-fmt-btn', null);
+  fmtPdf.type = 'button';
+  fmtPdf.innerHTML = ICON.book + '<span>PDF</span>';
+  fmtRow.append(fmtAudio, fmtPdf);
   ctl.appendChild(btns);
+  ctl.appendChild(fmtRow);
 
-
-  const hint = el('p', 'rc-hint', '');
-  hint.setAttribute('role', 'status');
-  ctl.appendChild(hint);
-  head.appendChild(ctl);
-  page.appendChild(head);
-  page.appendChild(picker);
-
-  async function refreshRc() {
-    const n = +pick.value;
-    const saved = await audioStore.has(urlFor(n)).catch(() => false);
-    saveBtn.textContent = 'تحميل';
-    saveBtn.classList.toggle('is-on', saved);
-    chip.textContent = saved ? 'محفوظ ✓' : 'مش محفوظ';
-    chip.classList.toggle('is-on', saved);
-    saveBtn.setAttribute('aria-pressed', saved ? 'true' : 'false');
-    hint.classList.remove('is-warn');
-    hint.textContent = saved
-      ? 'محفوظة على جهازك.'
-      : 'مش محفوظة.';
-    const items = await audioStore.list().catch(() => []);
-    const mine = items.filter((it) => it.url.indexOf(r.base) === 0).length;
-    savedLabel.textContent = mine
-      ? `محفوظ عندك ${toAr(mine)} سورة من القارئ ده`
-      : 'لسه مفيش سور محفوظة من القارئ ده';
-  }
-
-  pick.addEventListener('change', () => { refreshRc(); });
-
-  saveBtn.addEventListener('click', async () => {
-    if (saveBtn.dataset.busy) return;
-    const n = +pick.value;
-    const url = urlFor(n);
-    if (await audioStore.has(url).catch(() => false)) {
-      await audioStore.drop(url).catch(() => {});
-      await refreshRc();
+  const curName = () => meta.surahs[curN - 1].name;
+  const paintDl = () => {
+    const isPdf = fmt === 'pdf';
+    dlBtn.innerHTML = (isPdf ? ICON.book : ICON.download) + '<span>' + (isPdf ? 'تحميل PDF' : 'تحميل صوت') + '</span>';
+    dlBtn.setAttribute('aria-label', (isPdf ? 'تحميل سورة ' : 'تحميل صوت سورة ') + curName() + (isPdf ? ' PDF' : ' بصوت ' + r.name));
+    fmtAudio.classList.toggle('is-on', !isPdf);
+    fmtPdf.classList.toggle('is-on', isPdf);
+    fmtAudio.setAttribute('aria-pressed', isPdf ? 'false' : 'true');
+    fmtPdf.setAttribute('aria-pressed', isPdf ? 'true' : 'false');
+  };
+  fmtAudio.addEventListener('click', () => { fmt = 'audio'; paintDl(); });
+  fmtPdf.addEventListener('click', () => { fmt = 'pdf'; paintDl(); });
+  dlBtn.addEventListener('click', () => {
+    const n = curN;
+    if (fmt === 'pdf') {
+      const part = pdfPartFor(n);
+      const a = document.createElement('a');
+      a.href = 'data/pdf/quran-' + part + '.pdf';
+      a.setAttribute('download', 'المصحف — الجزء ' + toAr(part) + ' — مشكاة.pdf');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
       return;
     }
-    saveBtn.dataset.busy = '1';
-    saveBtn.disabled = true;
-    saveBtn.textContent = 'تحميل ٠٪';
-    try {
-      await audioStore.save(url, (p) => { saveBtn.textContent = `تحميل ${toAr(Math.round(p * 100))}٪`; });
-    } catch (e) {
-      saveBtn.textContent = 'تحميل';
-    }
-    delete saveBtn.dataset.busy;
-    saveBtn.disabled = false;
-    await refreshRc();
+    if (reciterHas(r, n)) downloadSurah(n, dlBtn, r);
   });
-
-  listenBtn.addEventListener('click', async () => {
-    const n = +pick.value;
-    const ok = await playSaved(n, r).catch(() => false);
-    if (!ok) {
-      hint.textContent = 'مش محفوظة — اضغط تحميل.';
-      hint.classList.add('is-warn');
-    }
-  });
-
-  refreshRc();
+  paintTile();
+  paintDl();
+  head.appendChild(ctl);
+  page.appendChild(head);
 
 
 
 
-  await renderSurahList(page, r, true);
+  /* الكارت بس في الصفحة — من غير قائمة السور */
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
 }
 
 async function renderSurahList(page, r, withListen) {
@@ -1293,7 +1420,13 @@ function renderSearch(query) {
 
 /* ---------- chrome ---------- */
 
+/* ---------- باب لوحة التحكم: تلات ضغطات على كلمة «مشكاة» في النص ---------- */
+function wireAdminWord() {
+  /* الباب كله في content.js — بيغطي الكلمة الكبيرة والصغيرة */
+}
+
 function wireChrome() {
+  wireAdminWord();
   $('#theme-toggle').addEventListener('click', () => {
     const now = document.documentElement.getAttribute('data-theme');
     setTheme(now === 'dark' ? 'light' : 'dark');
@@ -1306,38 +1439,114 @@ function wireChrome() {
     if (audio.paused) audio.play(); else audio.pause();
   });
   $('#p-close').addEventListener('click', stopAudio);
+  /* السهم بينقل صفحة كاملة: أول آية في الصفحة الجديدة، وصوتها معاها */
+  const topOffset = () => {
+    const bar = document.querySelector('.topbar') || document.querySelector('header');
+    const h = bar ? bar.getBoundingClientRect().height : 0;
+    return Math.round((h || 72) + 10);
+  };
+  const scrollAyahTop = (node) => {
+    if (!node) return;
+    const y = node.getBoundingClientRect().top + window.scrollY - topOffset();
+    try { window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); } catch (e) { window.scrollTo(0, Math.max(0, y)); }
+  };
   const step = (dir) => {
-    if (!player.on || player.generic) return;
-    const r = reciter();
-    if (r && r.ayahBase && player.follow) {
-      const total = meta.surahs[player.follow.n - 1].verses;
-      const a = player.follow.a + dir;
-      if (a < 1 || a > total) return;
-      player.follow = { n: player.follow.n, a };
-      audio.src = ayahSrc(r, player.follow.n, a);
-      markAyah(a);
-      const pr = audio.play();
-      if (pr && pr.catch) pr.catch(() => {});
-      paintPlayer();
+    /* في عارض الـPDF الأسهم بتقلّب صفحات الملف */
+    if (view && view.type === 'pdfview' && typeof window.__pdfStep === 'function') { window.__pdfStep(dir); return; }
+    const all = [...document.querySelectorAll('.v')];
+    if (!all.length) {
+      /* أناشيد: السهم بينقل للنشيد اللي قبل/بعد في نفس الكارت */
+      if (player.on && player.generic && player.queue && player.queue.list) {
+        const q = player.queue;
+        const j = q.i + dir;
+        if (j >= 0 && j < q.list.length) {
+          q.i = j;
+          const tr = q.list[j];
+          if (typeof playGeneric === 'function') playGeneric(tr.t, q.name, tr.u, null);
+        }
+        return;
+      }
+      /* مش في صفحة القراءة: السهم بينقل للسورة اللي قبل/بعد عند نفس القارئ */
+      if (player.on && player.n && !player.generic && meta) {
+        const r = (meta.reciters || []).find((x) => x.id === player.recId) || reciter();
+        if (!r) return;
+        const list = reciterSurahs(r) || meta.surahs.map((_, i) => i + 1);
+        let pos = list.indexOf(player.n);
+        if (pos < 0) pos = 0;
+        const nextN = list[Math.min(list.length - 1, Math.max(0, pos + dir))];
+        if (nextN && nextN !== player.n) playSurahByReciter(nextN, r);
+      }
       return;
     }
+    const pages = ayatPages(all);
+    if (pages.length < 2) return;
+    /* الآية اللي بنحسب منها الصفحة: اللي شغالة، أو اللي متلوّنة، أو أول آية باينة */
+    let idx = -1;
+    if (player.on && player.follow) idx = player.follow.a - 1;
+    if (idx < 0 || idx >= all.length) {
+      const marked = document.querySelector('.v.is-playing');
+      if (marked) idx = all.indexOf(marked);
+    }
+    if (idx < 0 || idx >= all.length) {
+      const cut = topOffset() + 8;
+      idx = 0;
+      for (let i = 0; i < all.length; i++) {
+        if (all[i].getBoundingClientRect().bottom > cut) { idx = i; break; }
+      }
+    }
+    let pi = 0;
+    for (let i = 0; i < pages.length; i++) {
+      if (idx >= pages[i][0] && idx <= pages[i][1]) { pi = i; break; }
+    }
+    const target = Math.min(pages.length - 1, Math.max(0, pi + dir));
+    if (target === pi) return;
+    const a = pages[target][0] + 1;
+    const node = all[a - 1];
+    const r = reciter();
+    if (player.on && !player.generic && r && r.ayahBase && player.follow) {
+      const total = meta.surahs[player.follow.n - 1].verses;
+      if (a >= 1 && a <= total) {
+        player.follow = { n: player.follow.n, a };
+        audio.src = ayahSrc(r, player.follow.n, a);
+        markAyah(a);
+        const pr = audio.play();
+        if (pr && pr.catch) pr.catch(() => {});
+        paintPlayer();
+        setTimeout(() => scrollAyahTop(node), 90);
+        return;
+      }
+    }
     /* قارئ من غير تلاوة آية-آية: بنحرّك القراءة بس والصوت بيكمل زي ما هو */
-    const cur = document.querySelector('.v.is-playing') || document.querySelector('.v');
-    if (!cur) return;
-    const all = [...document.querySelectorAll('.v')];
-    const i = all.indexOf(cur) + dir;
-    if (i < 0 || i >= all.length) return;
     all.forEach((v) => v.classList.remove('is-playing'));
-    all[i].classList.add('is-playing');
-    try { all[i].scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { all[i].scrollIntoView(); }
+    if (node) node.classList.add('is-playing');
+    scrollAyahTop(node);
   };
-  $('#p-next').addEventListener('click', () => step(1));
-  $('#p-prev').addEventListener('click', () => step(-1));
 
   const seek = $('#p-seek');
   seek.addEventListener('input', () => {
+    const frac = Number(seek.value) / 1000;
+    scrub.on = true;
+    if (player.on && !player.generic && player.follow) {
+      const total = meta.surahs[player.follow.n - 1].verses;
+      scrub.a = Math.max(1, Math.min(total, Math.round(frac * (total - 1)) + 1));
+      $('#p-cur').textContent = 'آية ' + toAr(scrub.a);
+      previewAyah(scrub.a);
+      return;
+    }
     if (!isFinite(audio.duration) || !audio.duration) return;
-    audio.currentTime = (Number(seek.value) / 1000) * audio.duration;
+    scrub.t = frac * audio.duration;
+    $('#p-cur').textContent = clock(scrub.t);
+    previewByTime(frac);
+  });
+  seek.addEventListener('change', () => {
+    const frac = Number(seek.value) / 1000;
+    const wasAyah = player.on && !player.generic && player.follow;
+    scrub.on = false;
+    if (wasAyah) {
+      jumpToAyah(scrub.a || player.follow.a);
+      return;
+    }
+    if (isFinite(audio.duration) && audio.duration) audio.currentTime = frac * audio.duration;
     paintTimes();
   });
 
@@ -1356,13 +1565,29 @@ async function boot() {
   initTheme();
   applyFont();
   wireChrome();
+  /* محتوى اللوحة (اسم/ألوان/بطاقات) بيتجاب في الخلفية ومش بيمنع فتح الصفحة */
+  if (typeof loadSiteContent === 'function') {
+    loadSiteContent().then(() => {
+      if (typeof applySiteContent === 'function') applySiteContent();
+      /* التعديلات بتوصل بعد أول رسم: أعد رسم أي شاشة بتقرا من مستند المحتوى */
+      const NEEDS_CONTENT = ['reciters', 'downloads', 'nasheed', 'munshid', 'lessons', 'sheikh', 'home', 'index', 'anbiya', 'seerah'];
+      if (view && NEEDS_CONTENT.indexOf(view.type) > -1) route();
+    });
+  }
 
   try {
     meta = await getJSON('data/meta.json');
+    window.meta = meta;
   } catch (e) {
     app.replaceChildren(el('div', 'notice', 'تعذّر تحميل بيانات الموقع. تحقّق من الاتصال ثم أعد تحميل الصفحة.'));
     return;
   }
+  const hidden = (window.SITE_CONTENT && SITE_CONTENT.hiddenReciters) || [];
+  if (hidden.length) {
+    meta.reciters = meta.reciters.filter((r) => hidden.indexOf(r.id) === -1);
+  }
+  /* لو التعديلات وصلت قبل بيانات الموقع، طبّقها دلوقتي قبل أول رسم */
+  if (typeof applyRecitersOverride === 'function') applyRecitersOverride();
   if (!meta.reciters.some((r) => r.id === reciterId)) reciterId = meta.reciters[0].id;
 
   route();
@@ -1371,6 +1596,7 @@ async function boot() {
 
 /* تلميح «أضف إلى الشاشة الرئيسية» — آيفون سفاري بس، مرة واحدة، وقابل للإغلاق */
 function a2hsHint() {
+  if ((location.hash || '').indexOf('#/admin') === 0) return;
   if (!isIOS()) return;
   const standalone = window.navigator.standalone === true ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);

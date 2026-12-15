@@ -153,13 +153,15 @@ async function renderSeerahStory(id) {
   lesson.appendChild(el('p', 'sr-text', s.lesson));
   wrap.appendChild(lesson);
   page.appendChild(wrap);
+  const srActs = el('div', 'sr-acts');
   const dl = el('button', 'btn small', 'تحميل القصة نصًا');
   dl.type = 'button';
   dl.addEventListener('click', () => {
     const body = s.hadith ? [s.hadith.ref, s.hadith.text] : [s.refs, s.verses.map(([, a]) => `﴿${a}﴾`).join(' '), 'النص القرآني من مشروع تنزيل (tanzil.net) كما هو.'];
     downloadText(`قصة ${s.title}.txt`, [`${s.title} (${s.refs})\n`].concat(body, ['', 'العبرة (تعليق من إعداد الموقع):', s.lesson]).join('\n'));
   });
-  page.appendChild(dl);
+  srActs.appendChild(dl);
+  page.appendChild(srActs);
   app.replaceChildren(page);
   window.scrollTo({ top: 0 });
 }
