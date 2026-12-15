@@ -153,6 +153,60 @@ function ayahSrc(r, n, a) {
   return r.ayahBase + pad3(n) + pad3(a) + '.mp3';
 }
 
+/* ---------- علامة الكلمات: توقيتات quran.com ---------- */
+const wordCache = Object.create(null);
+
+async function wordTimingsFor(r, n) {
+  if (!r || !r.qdcId) return null;
+  const key = r.qdcId + ':' + n;
+  if (wordCache[key] !== undefined) return wordCache[key];
+  wordCache[key] = null;
+  try {
+    const url = 'https://api.qurancdn.com/api/qdc/audio/reciters/' + r.qdcId + '/audio_files?chapter=' + n + '&segments=true';
+    const res = await fetch(url);
+    const j = await res.json();
+    const f = (j.audio_files || [])[0];
+    if (f && f.audio_url && f.verse_timings && f.verse_timings.length) {
+      wordCache[key] = { url: f.audio_url, timings: f.verse_timings };
+    }
+  } catch (e) { wordCache[key] = null; }
+  return wordCache[key];
+}
+
+let wordVi = 0, wordAyah = 0, wordIdx = -1;
+
+function paintWord(a, wi) {
+  const olds = document.querySelectorAll('.w.is-word');
+  for (let i = 0; i < olds.length; i++) olds[i].classList.remove('is-word');
+  if (!wi) return;
+  const ay = document.getElementById('a' + a);
+  if (!ay) return;
+  const w = ay.querySelector('.w[data-w="' + wi + '"]');
+  if (w) w.classList.add('is-word');
+}
+
+function paintWordFromTime() {
+  const wd = player.word;
+  if (!wd) return;
+  const t = audio.currentTime * 1000;
+  const vs = wd.timings;
+  while (wordVi < vs.length - 1 && t >= vs[wordVi].timestamp_to) wordVi++;
+  while (wordVi > 0 && t < vs[wordVi].timestamp_from) wordVi--;
+  const v = vs[wordVi];
+  if (!v) return;
+  const a = +(String(v.verse_key).split(':')[1] || 1);
+  if (a !== wordAyah) { wordAyah = a; markAyah(a); }
+  let wi = -1;
+  const segs = v.segments || [];
+  for (let i = 0; i < segs.length; i++) {
+    const g = segs[i];
+    if (g.length >= 3 && t >= g[1] && t < g[2]) { wi = g[0]; break; }
+  }
+  if (wi !== wordIdx) { wordIdx = wi; paintWord(a, wi); }
+}
+
+audio.addEventListener('timeupdate', paintWordFromTime);
+
 function markAyah(a) {
   const old = document.querySelector('.v.is-playing');
   if (old) old.classList.remove('is-playing');
@@ -336,7 +390,31 @@ function playSurah(n, fromAyah) {
   player.recId = null;
   if (savedObjectUrl) { URL.revokeObjectURL(savedObjectUrl); savedObjectUrl = null; }
   const r = reciter();
-  if (r && r.ayahBase && reciterHas(r, n)) {
+  if (r && r.qdcId && reciterHas(r, n)) {
+    /* علامة الكلمات: صوت quran.com + توقيت كل كلمة */
+    const a0 = Math.max(1, Math.min(fromAyah || 1, meta.surahs[n - 1].verses));
+    player.follow = { n, a: a0 };
+    player.word = null;
+    markAyah(a0);
+    wordTimingsFor(r, n).then((wd) => {
+      if (!wd || player.n !== n) {
+        if (player.n === n) { audio.src = ayahSrc(r, n, a0); const p2 = audio.play(); if (p2 && p2.catch) p2.catch(() => {}); }
+        return;
+      }
+      player.word = wd;
+      wordVi = Math.max(0, a0 - 1);
+      wordAyah = a0;
+      wordIdx = -1;
+      audio.src = wd.url;
+      const seekMs = (wd.timings[a0 - 1] || {}).timestamp_from || 0;
+      const doSeek = () => { if (seekMs > 0) { try { audio.currentTime = seekMs / 1000; } catch (e) {} } audio.removeEventListener('loadedmetadata', doSeek); };
+      audio.addEventListener('loadedmetadata', doSeek);
+      const p = audio.play();
+      if (p && p.catch) p.catch(() => { player.loading = false; paintPlayer(); });
+      paintPlayer();
+      paintTimes();
+    });
+  } else if (r && r.ayahBase && reciterHas(r, n)) {
     const a = Math.max(1, Math.min(fromAyah || 1, meta.surahs[n - 1].verses));
     player.follow = { n, a };
     audio.src = ayahSrc(r, n, a);
@@ -489,6 +567,8 @@ function stopAudio() {
   audio.pause();
   audio.removeAttribute('src');
   audio.load();
+  player.word = null;
+  paintWord(0, 0);
   player.on = false;
   player.loading = false;
   player.failed = false;
@@ -531,6 +611,13 @@ audio.addEventListener('timeupdate', paintTimes);
 audio.addEventListener('loadedmetadata', paintTimes);
 audio.addEventListener('ended', () => {
   player.loading = false;
+  if (player.word) {
+    player.word = null;
+    paintWord(0, 0);
+    markAyah(0);
+    paintPlayer();
+    return;
+  }
   if (player.follow && player.generic === null) {
     const f = player.follow;
     const total = meta.surahs[f.n - 1].verses;
@@ -1048,7 +1135,15 @@ async function renderSurah(n, targetAyah) {
     const span = el('span', 'v');
     span.id = 'a' + a;
     span.dataset.a = a;
-    span.appendChild(document.createTextNode(text));
+    let wi = 0;
+    String(text).split(/(\s+)/).forEach((part) => {
+      if (!part) return;
+      if (/^\s+$/.test(part)) { span.appendChild(document.createTextNode(part)); return; }
+      wi++;
+      const w = el('span', 'w', part);
+      w.dataset.w = String(wi);
+      span.appendChild(w);
+    });
     const num = el('button', 'vnum', toAr(a));
     num.type = 'button';
     num.setAttribute('aria-label', `تفسير الآية ${toAr(a)}`);

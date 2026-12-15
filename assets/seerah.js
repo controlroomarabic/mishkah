@@ -9,6 +9,21 @@ const SR_ICON = {
 };
 if (typeof SEC_ICON !== 'undefined') SEC_ICON.seerah = SR_ICON.seerah;
 
+/* رسم خطي لكل قصة — نفس أسلوب بنرات الرئيسية (320×230، خلفية غامقة) */
+const SR_ART = {
+    kahf: 'cave', fil: 'elephant', maryam: 'palm', yusuf: 'well', musa: 'sea',
+    jannatan: 'garden', 'ashab-jannah': 'garden', qarun: 'treasure', sabt: 'boat',
+    saba: 'dam', ukhdud: 'flames', hudhud: 'bird', talut: 'sword', baqara: 'cow',
+    'dhul-qarnayn': 'gate', 'firoun-mumin': 'lantern', asiya: 'dome', 'miata-aam': 'moon',
+    luqman: 'garden', 'ashab-qarya': 'gate', 'dawud-khasman': 'scales',
+    'sulayman-naml': 'ant', 'umm-musa': 'palm', ijl: 'cow', maidah: 'table',
+    khidr: 'boat', 'ibrahim-malik': 'scales', thamud: 'camel',
+    'ard-muqaddasa': 'mountain', arabi: 'dome', qam: 'dome', ghulam: 'lantern',
+    ghar: 'cave', 'miata-nafs': 'mountain', kalb: 'dog', jurayj: 'lantern',
+    aqra: 'coins', 'malik-ghulam': 'flames', isra: 'moon'
+};
+function srArtOf(id) { return 'assets/banners/st-' + (SR_ART[id] || 'cave') + '.svg'; }
+
 const seerahStore = { data: null };
 async function seerahData() {
   if (seerahStore.data) return seerahStore.data;
@@ -16,19 +31,47 @@ async function seerahData() {
   return seerahStore.data;
 }
 
+/* بنر رسم خطي أعلى التاب */
+function srOrnBanner(name) {
+  const box = el('div', 'sr-pbanner sr-pbanner-art');
+  const im = el('img', 'sr-pbanner-img');
+  im.src = 'assets/banners/orn-' + name + '.svg';
+  im.alt = '';
+  im.loading = 'lazy';
+  box.appendChild(im);
+  return box;
+}
+
+/* بنر مصوّر أعلى كل تاب من تابات السيرة */
+function srBanner(file) {
+  const box = el('div', 'sr-pbanner');
+  const im = el('img', 'sr-pbanner-img');
+  im.src = 'assets/art/scenes/' + file + '.jpg';
+  im.alt = '';
+  im.loading = 'lazy';
+  box.appendChild(im);
+  return box;
+}
+
 function srSection(title, sub, back) {
   return sectionHead(title, sub, back || '#/seerah');
 }
 
-function srTile(href, iconKey, title, sub, hue) {
-  const a = el('a', 'sr-tile sr-hue-' + hue);
+function srTile(href, art, title, sub, hue) {
+  /* بنفس شكل تابات الرئيسية: الاسم في شريط فوق، وتحته رسم خطي متاخد من اسم التاب */
+  const a = el('a', 'sr-tile sr-tile-art sr-hue-' + hue);
   a.href = href;
-  const banner = el('span', 'sr-banner');
-  banner.innerHTML = SR_ICON[iconKey] || SR_ICON.book;
-  const body = el('span', 'sr-tile-body');
-  body.appendChild(el('span', 'sr-tile-title', title));
-  body.appendChild(el('span', 'sr-tile-sub', sub));
-  a.append(banner, body);
+  a.appendChild(el('span', 'sr-tile-strip', title));
+  const banner = el('span', 'sr-banner sr-banner-art');
+  if (art) {
+    const im = el('img');
+    im.src = 'assets/banners/orn-' + art + '.svg';
+    im.alt = '';
+    im.loading = 'lazy';
+    banner.appendChild(im);
+  }
+  a.appendChild(banner);
+  if (sub) a.appendChild(el('span', 'sr-tile-sub2', sub));
   return a;
 }
 
@@ -40,12 +83,11 @@ async function renderSeerahHub() {
   const d = await seerahData();
   if (view.type !== 'seerah') return;
   const grid = el('div', 'sr-grid');
-  grid.appendChild(srTile('#/seerah/read', 'book', 'السيرة المكتوبة', `${toAr(d.chapters.length)} فصلًا بالتواريخ`, 0));
-  grid.appendChild(srTile('#/seerah/listen', 'listen', 'استماع', '٥ سلاسل · استماع وتحميل', 1));
-  grid.appendChild(srTile('#/seerah/stories', 'story', 'قصص من القرآن والسيرة', `${toAr(d.stories.length)} قصص وعبرها`, 2));
-  grid.appendChild(srTile('#/seerah/lessons', 'lesson', 'مواقف ودروس من الحياة اليومية', `${toAr(d.lessons.length)} دروس`, 3));
+  grid.appendChild(srTile('#/seerah/read', 'sr-read', 'السيرة المكتوبة', `${toAr(d.chapters.length)} فصلًا بالتواريخ`, 0));
+  grid.appendChild(srTile('#/seerah/listen', 'sr-listen', 'استماع', '٥ سلاسل · استماع وتحميل', 1));
+  grid.appendChild(srTile('#/seerah/stories', 'sr-stories', 'قصص من القرآن والسيرة', `${toAr(d.stories.length)} قصص وعبرها`, 2));
+  grid.appendChild(srTile('#/seerah/lessons', 'sr-lessons', 'مواقف ودروس من الحياة اليومية', `${toAr(d.lessons.length)} دروس`, 3));
   page.appendChild(grid);
-  page.appendChild(el('p', 'sr-note', d.notice));
   app.replaceChildren(page);
   window.scrollTo({ top: 0 });
 }
@@ -55,6 +97,7 @@ async function renderSeerahRead() {
   document.title = 'السيرة المكتوبة — مشكاة';
   const page = el('div', 'page');
   page.appendChild(srSection('السيرة المكتوبة', 'فصول مرتبة بالتاريخ', '#/seerah'));
+  page.appendChild(srBanner('dawn'));
   const d = await seerahData();
   if (view.type !== 'seerah') return;
   const list = el('div', 'sr-list');
@@ -93,18 +136,7 @@ async function renderSeerahChapter(id) {
   const body = el('div', 'sr-chap');
   body.appendChild(el('p', 'sr-text', c.text));
   c.evidence.forEach((ev) => body.appendChild(srQuoteBlock(ev)));
-  body.appendChild(el('p', 'sr-note', 'النصوص بمصدرها، والتلخيص من إعداد الموقع.'));
   page.appendChild(body);
-
-  const dl = el('button', 'btn small', 'تحميل الفصل نصًا');
-  dl.type = 'button';
-  dl.addEventListener('click', () => {
-    const lines = [`${c.title}\n${c.when}\n`, c.text, ''];
-    c.evidence.forEach((ev) => { lines.push(`${ev.ref}:`, ev.text, ''); });
-    lines.push('المصدر: تلخيص من إعداد موقع مشكاة، والنصوص المنقولة من صحيح البخاري وصحيح مسلم ونص القرآن (مشروع تنزيل).');
-    downloadText(`السيرة - ${c.title}.txt`, lines.join('\n'));
-  });
-  page.appendChild(dl);
 
   const nav = el('div', 'sr-nav');
   if (idx > 0) { const p = el('a', 'btn small', 'السابق: ' + d.chapters[idx - 1].title); p.href = '#/seerah/read/' + d.chapters[idx - 1].id; nav.appendChild(p); }
@@ -119,22 +151,49 @@ async function renderSeerahStories() {
   document.title = 'قصص من القرآن والسيرة — مشكاة';
   const page = el('div', 'page');
   page.appendChild(srSection('قصص من القرآن والسيرة', 'نص القصة ثم العبرة', '#/seerah'));
+  /* البانر اللي فوق اتشال — الصفحة تبدأ بالكروت على طول */
   const d = await seerahData();
   if (view.type !== 'seerah') return;
-  const list = el('div', 'sr-list');
+  const list = el('div', 'sr-story-grid');
   d.stories.forEach((s, i) => {
-    const a = el('a', 'sr-row');
+    const a = el('a', 'sr-story-card');
     a.href = '#/seerah/stories/' + s.id;
-    a.appendChild(el('span', 'sr-num', toAr(i + 1)));
-    const box = el('span', 'sr-row-body');
-    box.appendChild(el('span', 'sr-row-title', s.title));
-    box.appendChild(el('span', 'sr-row-when', (s.kind === 'seerah' ? 'من السيرة · ' : 'من القرآن · ') + s.refs));
-    a.appendChild(box);
+    a.appendChild(el('span', 'sr-story-strip', s.title));
+    const art = el('span', 'sr-story-art');
+    const im = document.createElement('img');
+    im.src = srArtOf(s.id);
+    im.alt = '';
+    im.loading = 'lazy';
+    im.decoding = 'async';
+    art.appendChild(im);
+    a.appendChild(art);
+    a.appendChild(el('span', 'sr-story-ref', (s.kind === 'seerah' ? 'من السيرة · ' : 'من القرآن · ') + s.refs));
     list.appendChild(a);
   });
   page.appendChild(list);
   app.replaceChildren(page);
   window.scrollTo({ top: 0 });
+}
+
+/* نصوص الآيات بتيجي من ملفات المصحف نفسه — مفيش نص آية مكتوب بالإيد */
+const SR_VERSES = {};
+async function srSurah(n) {
+  if (!SR_VERSES[n]) {
+    SR_VERSES[n] = await getJSON('data/s/' + String(n).padStart(3, '0') + '.json').catch(() => null);
+  }
+  return SR_VERSES[n];
+}
+async function srVersesText(refs) {
+  const parts = [];
+  for (const pair of (refs || [])) {
+    const sn = pair[0];
+    const ay = pair[1];
+    const d = await srSurah(sn);
+    const t = d && d.v ? d.v[ay - 1] : '';
+    if (!t) continue;
+    parts.push(t + ' ﴿' + toAr(ay) + '﴾');
+  }
+  return parts.join(' ');
 }
 
 async function renderSeerahStory(id) {
@@ -144,24 +203,48 @@ async function renderSeerahStory(id) {
   if (!s) { location.hash = '#/seerah/stories'; return; }
   document.title = `${s.title} — مشكاة`;
   const page = el('div', 'page');
-  page.appendChild(srSection(s.title, s.refs, '#/seerah/stories'));
+  /* العنوان نفسه في شريط البنر تحت — هنا بس رجوع لسياق القصص */
+  page.appendChild(srSection('قصص من القرآن والسيرة', '', '#/seerah/stories'));
+  /* بنر رسم لكل قصة في صفحتها — الاسم في شريط فوق والرسم تحته */
+  const hero = el('div', 'sr-phero');
+  hero.appendChild(el('span', 'sr-phero-strip', s.title));
+  const hart = el('span', 'sr-phero-art');
+  const him = el('img');
+  him.src = srArtOf(s.id);
+  him.alt = '';
+  hart.appendChild(him);
+  hero.appendChild(hart);
+  hero.appendChild(el('span', 'sr-phero-ref', (s.kind === 'seerah' ? 'من السيرة · ' : 'من القرآن · ') + s.refs));
+  page.appendChild(hero);
   const wrap = el('div', 'sr-chap');
-  if (s.hadith) wrap.appendChild(srQuoteBlock(s.hadith));
-  else wrap.appendChild(srQuoteBlock({ kind: 'ayah', text: s.verses.map(([sn, a]) => `﴿${a}﴾`).join(' '), ref: s.refs }));
+  if (s.hadith) {
+    wrap.appendChild(srQuoteBlock(s.hadith));
+  } else {
+    const box = el('div', 'sr-quote is-ayah');
+    box.appendChild(el('span', 'sr-quote-label', 'نص قرآني · ' + s.refs));
+    const body = el('p', 'sr-quote-text', '…');
+    box.appendChild(body);
+    wrap.appendChild(box);
+    srVersesText(s.verses).then((t) => { if (t) body.textContent = t; });
+  }
+  /* القصة كاملة ثم العبرة — النص من مصدر مذكور تحته */
+  if (s.narr && s.narr.length) {
+    const story = el('div', 'sr-narr');
+    story.appendChild(el('span', 'sr-quote-label', 'القصة'));
+    s.narr.forEach((par) => story.appendChild(el('p', 'sr-narr-p', par)));
+    if (s.src) {
+      const src = el('a', 'sr-narr-src');
+      src.textContent = s.src.label;
+      if (s.src.url) { src.href = s.src.url; src.target = '_blank'; src.rel = 'noopener'; }
+      story.appendChild(src);
+    }
+    wrap.appendChild(story);
+  }
   const lesson = el('div', 'sr-lesson');
   lesson.appendChild(el('span', 'sr-quote-label', 'العبرة — تعليق من إعداد الموقع'));
   lesson.appendChild(el('p', 'sr-text', s.lesson));
   wrap.appendChild(lesson);
   page.appendChild(wrap);
-  const srActs = el('div', 'sr-acts');
-  const dl = el('button', 'btn small', 'تحميل القصة نصًا');
-  dl.type = 'button';
-  dl.addEventListener('click', () => {
-    const body = s.hadith ? [s.hadith.ref, s.hadith.text] : [s.refs, s.verses.map(([, a]) => `﴿${a}﴾`).join(' '), 'النص القرآني من مشروع تنزيل (tanzil.net) كما هو.'];
-    downloadText(`قصة ${s.title}.txt`, [`${s.title} (${s.refs})\n`].concat(body, ['', 'العبرة (تعليق من إعداد الموقع):', s.lesson]).join('\n'));
-  });
-  srActs.appendChild(dl);
-  page.appendChild(srActs);
   app.replaceChildren(page);
   window.scrollTo({ top: 0 });
 }
@@ -171,6 +254,7 @@ async function renderSeerahLessons() {
   document.title = 'مواقف ودروس من الحياة اليومية — مشكاة';
   const page = el('div', 'page');
   page.appendChild(srSection('مواقف ودروس من الحياة اليومية', 'من السيرة إلى يومك', '#/seerah'));
+  page.appendChild(srBanner('scales'));
   const d = await seerahData();
   if (view.type !== 'seerah') return;
   d.lessons.forEach((l) => {
@@ -202,7 +286,7 @@ async function renderSeerahListen() {
   view = { type: 'seerah' };
   document.title = 'استماع السيرة — مشكاة';
   const page = el('div', 'page');
-  page.appendChild(srSection('استماع السيرة', 'تسجيلات كاملة تُسمع هنا وتُنزّل MP3', '#/seerah'));
+  page.appendChild(srSection('استماع السيرة', 'تسجيلات كاملة تُسمع هنا', '#/seerah'));
 
   let data = null;
   try { data = await getJSON('data/seerah/audio.json'); } catch (e) { data = null; }
@@ -213,30 +297,97 @@ async function renderSeerahListen() {
     return;
   }
 
+  /* كل شيخ في تاب لوحده: صورة واسم وعدد حلقاته */
+  const groups = [];
+  const bySlug = {};
+  data.series.forEach((s) => {
+    const slug = s.slug || 'spk';
+    if (!bySlug[slug]) {
+      bySlug[slug] = { slug: slug, speaker: s.speaker, photo: s.photo || '', count: 0, series: [] };
+      groups.push(bySlug[slug]);
+    }
+    const g = bySlug[slug];
+    if (!g.photo && s.photo) g.photo = s.photo;
+    g.series.push(s);
+    g.count += (s.items || []).length;
+  });
+
+  const grid = el('div', 'sr-spk-grid');
+  groups.forEach((g) => {
+    const a = el('a', 'sr-spk');
+    a.href = '#/seerah/listen/' + g.slug;
+    const ph = el('span', 'sr-spk-photo' + (g.photo ? '' : ' is-empty'));
+    if (g.photo) {
+      const im = el('img');
+      im.src = g.photo;
+      im.alt = '';
+      im.loading = 'lazy';
+      ph.appendChild(im);
+    }
+    const box = el('span', 'sr-spk-body');
+    box.appendChild(el('span', 'sr-spk-name', g.speaker));
+    box.appendChild(el('span', 'sr-spk-n', toAr(g.count) + ' حلقة'));
+    a.append(ph, box);
+    grid.appendChild(a);
+  });
+  page.appendChild(grid);
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
+}
+
+/* حلقات شيخ واحد */
+async function renderSeerahSpeaker(slug) {
+  view = { type: 'seerah' };
+  let data = null;
+  try { data = await getJSON('data/seerah/audio.json'); } catch (e) { data = null; }
+  if (view.type !== 'seerah') return;
+  const series = ((data && data.series) || []).filter((s) => (s.slug || 'spk') === slug);
+  if (!series.length) { location.hash = '#/seerah/listen'; return; }
+  const speaker = series[0].speaker;
+  const photo = (series.find((s) => s.photo) || {}).photo || '';
+  const total = series.reduce((n, s) => n + (s.items || []).length, 0);
+
+  document.title = speaker + ' — استماع السيرة — مشكاة';
+  const page = el('div', 'page');
+  page.appendChild(srSection(speaker, toAr(total) + ' حلقة', '#/seerah/listen'));
+
+  const head = el('div', 'sr-spk-hero');
+  const ph = el('span', 'sr-spk-photo' + (photo ? '' : ' is-empty'));
+  if (photo) {
+    const im = el('img');
+    im.src = photo;
+    im.alt = '';
+    ph.appendChild(im);
+  }
+  const hb = el('div', 'sr-spk-hero-body');
+  hb.appendChild(el('h2', 'sr-spk-hero-name', speaker));
+  hb.appendChild(el('span', 'sr-spk-n', toAr(total) + ' حلقة'));
+  head.append(ph, hb);
+  page.appendChild(head);
+
   const LIMIT = 40;
   const frag = document.createDocumentFragment();
-  data.series.forEach((s) => {
+  series.forEach((s) => {
     const sec = el('div', 'lib-sec');
-    sec.appendChild(el('h2', 'lib-sec-h', s.title));
-    sec.appendChild(el('p', 'sr-row-when', `${s.speaker} · ${toAr(s.count)} حلقة`));
+    if (series.length > 1) sec.appendChild(el('h2', 'lib-sec-h', s.title));
     const list = el('div', 'lib-list');
     const items = s.items || [];
     const fileBase = s.title + ' - ' + String(s.speaker).split(' —')[0];
     const paint = (from, to) => {
       items.slice(from, to).forEach((it) => {
         list.appendChild(libRow({
-          title: `${s.count > 60 ? 'الحلقة' : 'الحلقة'} ${toAr(it.n)}`,
+          title: 'الحلقة ' + toAr(it.n),
           sub: seerahDur(it.sec),
           url: it.url,
-          file: `${fileBase} - ${String(it.n).padStart(3, '0')}.mp3`,
-        }));
+          file: fileBase + ' - ' + String(it.n).padStart(3, '0') + '.mp3',
+        }, { noDl: true }));
       });
     };
     paint(0, Math.min(LIMIT, items.length));
     sec.appendChild(list);
     if (items.length > LIMIT) {
       let shown = Math.min(LIMIT, items.length);
-      const more = el('button', 'btn small sr-more', `اعرض باقي الحلقات (${toAr(items.length - shown)})`);
+      const more = el('button', 'btn small sr-more', 'اعرض باقي الحلقات (' + toAr(items.length - shown) + ')');
       more.type = 'button';
       more.addEventListener('click', () => {
         paint(shown, items.length);

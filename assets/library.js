@@ -40,8 +40,10 @@
     a.onended = () => { if (currentBtn === btn) btn.innerHTML = ICON.play; };
   }
 
-  function row(item) {
-    const r = el('div', 'lib-row');
+  function row(item, opts) {
+    const noPlay = !!(opts && opts.noPlay);
+    const noDl = !!(opts && opts.noDl);
+    const r = el('div', 'lib-row' + (noPlay ? ' lib-row-dl' : '') + (noDl ? ' lib-row-play' : ''));
     const main = el('div', 'lib-main');
     main.appendChild(el('span', 'lib-title', item.title));
     if (item.sub) main.appendChild(el('span', 'lib-sub', item.sub));
@@ -49,25 +51,33 @@
 
     const acts = el('div', 'lib-acts');
 
-    const p = el('button', 'lib-btn', null);
-    p.type = 'button';
-    p.innerHTML = ICON.play;
-    p.setAttribute('aria-label', 'استماع: ' + item.title);
-    p.addEventListener('click', () => playBtn(item.url, p, item.title, item.sub));
-    acts.appendChild(p);
+    if (!noPlay) {
+      const p = el('button', 'lib-btn', null);
+      p.type = 'button';
+      p.innerHTML = ICON.play;
+      p.setAttribute('aria-label', 'استماع: ' + item.title);
+      p.addEventListener('click', () => playBtn(item.url, p, item.title, item.sub));
+      acts.appendChild(p);
+    }
 
-    const d = el('button', 'lib-btn', null);
-    d.type = 'button';
-    d.innerHTML = ICON.download;
-    d.setAttribute('aria-label', 'تحميل: ' + item.title);
-    d.addEventListener('click', () => {
-      dlToggle(item.url, item.file, d);
-    });
-    acts.appendChild(d);
-
-    const off = offlineButton(item.url, 'محفوظ');
-    off.textContent = 'حفظ';
-    acts.appendChild(off);
+    /* علامة تحميل واحدة جوّاها جزئين: الكتاب (PDF) والصوت */
+    if (noDl) { r.appendChild(acts); return r; }
+    const split = el('span', 'lib-split');
+    const audBtn = el('button', 'lib-half', null);
+    audBtn.type = 'button';
+    audBtn.innerHTML = ICON.download;
+    audBtn.setAttribute('aria-label', 'تحميل الصوت: ' + item.title);
+    audBtn.addEventListener('click', () => dlToggle(item.url, item.file, audBtn));
+    if (item.pdfHref) {
+      const pdfBtn = el('a', 'lib-half lib-half-pdf');
+      pdfBtn.href = item.pdfHref;
+      pdfBtn.innerHTML = ICON.book;
+      pdfBtn.setAttribute('aria-label', 'تحميل الكتاب PDF: ' + item.title);
+      split.append(pdfBtn, audBtn);
+    } else {
+      split.appendChild(audBtn);
+    }
+    acts.appendChild(split);
 
     r.appendChild(acts);
     return r;
@@ -82,7 +92,7 @@
   async function renderHadithAudio() {
     document.title = 'استماع وتحميل الأحاديث — مشكاة';
     const page = el('div', 'page');
-    page.appendChild(head('استماع وتحميل الأحاديث', 'تسجيلات صوتية لكتب الحديث — استماع وتحميل وحفظ بدون نت'));
+    page.appendChild(head('استماع وتحميل الأحاديث', 'تسجيلات صوتية لكتب الحديث — استماع وتحميل'));
     app.replaceChildren(page);
     window.scrollTo({ top: 0 });
 
@@ -108,6 +118,8 @@
           sub: `${h.name} · ${megabytes(entry.m * 1048576)}`,
           url: entry.u,
           file: `${h.name} - ${name}.mp3`,
+          readHref: `#/hadith/${h.id}/${b}`,
+          pdfHref: h.id === 'bukhari' ? '#/pdf' : '',
         }));
         total++;
       });
@@ -121,20 +133,27 @@
 
   /* ---------- الأذكار والأدعية ---------- */
 
-  async function renderAdhkarAudio(kind) {
+  async function renderAdhkarAudio(kind, opts) {
     const isAdhkar = kind === 'adhkar';
-    document.title = isAdhkar ? 'استماع وتحميل الأذكار — مشكاة' : 'استماع وتحميل الأدعية — مشكاة';
+    const o = opts || {};
+    const dl = !!o.noPlay;
+    const play = !!o.noDl;
+    document.title = isAdhkar ? 'استماع وتحميل الأذكار — مشكاة'
+      : (dl ? 'تحميل الأدعية — مشكاة' : 'استماع الأدعية — مشكاة');
     const page = el('div', 'page');
     page.appendChild(head(
-      isAdhkar ? 'استماع وتحميل الأذكار' : 'استماع وتحميل الأدعية',
-      isAdhkar ? 'أذكار الصباح والمساء بالصوت — استماع وتحميل وحفظ بدون نت'
-        : 'أدعية من حصن المسلم بالصوت — استماع وتحميل وحفظ بدون نت',
+      isAdhkar ? 'استماع وتحميل الأذكار' : (dl ? 'تحميل الأدعية' : 'استماع الأدعية'),
+      isAdhkar ? 'أذكار الصباح والمساء بالصوت — استماع وتحميل'
+        : (dl ? 'كل دعاء على جهازك — الصوت أو ملف PDF'
+          : 'أدعية من حصن المسلم — صوت فقط'),
     ));
     app.replaceChildren(page);
     window.scrollTo({ top: 0 });
 
     const all = await getJSON('data/adhkar/all.json');
-    const cats = isAdhkar ? all.filter((c) => c.id === 27) : all.filter((c) => c.id !== 27);
+    const cats = isAdhkar
+      ? all.filter((c) => c.id === 27)
+      : all.filter((c) => c.id !== 27 && !/أذكار|الأذكار|^الذكر/.test(String(c.title || '')));
 
     const frag = document.createDocumentFragment();
     let total = 0;
@@ -150,7 +169,8 @@
           sub: `${cat.title} · ذكر ${toAr(i + 1)}`,
           url: it.au,
           file: `${cat.title} - ${i + 1}.mp3`,
-        }));
+          pdfHref: 'data/pdf/adhkar-duas.pdf',
+        }, { noPlay: dl, noDl: play }));
         total++;
       });
       sec.appendChild(list);
@@ -167,7 +187,8 @@
   window.routeExtra = function (path, p) {
     if (path === '/audio/hadith') { view = { type: 'hadith-audio' }; renderHadithAudio(); return true; }
     if (path === '/audio/adhkar') { view = { type: 'audio-kind' }; renderAdhkarAudio('adhkar'); return true; }
-    if (path === '/audio/duas') { view = { type: 'audio-kind' }; renderAdhkarAudio('duas'); return true; }
+    if (path === '/audio/duas') { view = { type: 'audio-kind' }; renderAdhkarAudio('duas', { noDl: true }); return true; }
+    if (path === '/audio/duas/download') { view = { type: 'audio-kind' }; renderAdhkarAudio('duas', { noPlay: true }); return true; }
     return prev ? prev(path, p) : false;
   };
 

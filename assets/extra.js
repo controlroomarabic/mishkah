@@ -46,6 +46,24 @@ function sectionHead(title, sub, back) {
 function ornGrid(items) {
   const grid = el('div', 'orn-grid');
   items.forEach((it) => {
+    if (it.img) {
+      const a = el('a', 'orn-card orn-card-img' + (it.inBanner ? ' orn-in-banner' : ''));
+      a.href = it.href;
+      const banner = el('span', 'orn-card-banner');
+      const im = document.createElement('img');
+      im.className = 'orn-img';
+      im.src = it.img;
+      im.alt = '';
+      im.loading = 'lazy';
+      im.decoding = 'async';
+      banner.appendChild(im);
+      /* الاسم جوه البنر نفسه (يستخدمه تاب امساكية رمضان) */
+      if (it.inBanner) banner.appendChild(el('span', 'orn-card-name is-in-banner', it.label));
+      else a.appendChild(el('span', 'orn-card-name', it.label));
+      a.appendChild(banner);
+      grid.appendChild(a);
+      return;
+    }
     const a = el('a', 'orn-card');
     a.href = it.href;
     const banner = el('span', 'orn-card-banner');
@@ -55,7 +73,24 @@ function ornGrid(items) {
     a.append(banner, icon);
     grid.appendChild(a);
   });
+  requestAnimationFrame(() => fitOrnNames(grid));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitOrnNames(grid)).catch(() => {});
+  window.addEventListener('resize', () => fitOrnNames(grid));
   return grid;
+}
+
+/* الاسم على مقاس التاب بالظبط: نصغّر الخط لحد ما يدخل كله من غير أي قص */
+function fitOrnNames(grid) {
+  grid.querySelectorAll('.orn-card-name').forEach((n) => {
+    let size = 11;
+    n.style.setProperty('font-size', size + 'px', 'important');
+    let guard = 0;
+    while (guard++ < 30 && n.scrollWidth > n.clientWidth + 1) {
+      size -= 0.4;
+      if (size < 6.5) break;
+      n.style.setProperty('font-size', size + 'px', 'important');
+    }
+  });
 }
 
 function crumbs(parts) {
@@ -94,69 +129,104 @@ function nasheedHomeCard() {
   return wrap;
 }
 
+/* كارت الصلاة في الرئيسية: المواقيت فوق جواه، ورسمة باب المسجد تحتها أصغر */
+function prayerBigCard() {
+  const card = el('div', 'big-card big-big pray-card');
+  if (typeof prayerHomeCard === 'function') {
+    try { card.appendChild(prayerHomeCard()); } catch (e) {}
+  }
+  const a = el('a', 'pray-foot');
+  a.href = '#/prayer';
+  const img = document.createElement('img');
+  img.className = 'big-img pray-arch';
+  img.src = 'assets/banners/subj-prayer.svg';
+  img.alt = '';
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  a.appendChild(img);
+  const txt = el('span', 'big-txt');
+  txt.appendChild(el('span', 'big-name', 'الصلاة'));
+  txt.appendChild(el('span', 'big-sub', 'الأذان · سنن الصلوات · أدعية قبل الصلاة وبعدها'));
+  a.appendChild(txt);
+  card.appendChild(a);
+  const wrap = el('div', 'big-cards');
+  wrap.appendChild(card);
+  return wrap;
+}
+
 function renderHome() {
   view = { type: 'home' };
   document.title = 'مشكاة — القرآن الكريم';
   const page = el('div', 'page home');
 
-  if (typeof prayerHomeCard === 'function') {
-    try { page.appendChild(prayerHomeCard()); } catch (e) {}
-  }
+  /* كارت الصلاة أول كارت في الصفحة، والمواقيت بقت جواه فوق والرسمة تحتها أصغر */
+  page.appendChild(prayerBigCard());
 
-  /* كارت الصلاة أول كارت في الصفحة، بعرض الصفحة */
-  page.appendChild(bigSubjectCard('#/prayer', 'prayer', 'الصلاة', 'مواقيت الصلاة · الأذان · سنن الصلوات · أدعية قبل الصلاة وبعدها'));
-
+  /* الأربعة اللي فوق: القرآن والأحاديث والأدعية والأذكار */
   const subjects = [
     { href: '#/quran', key: 'quran', title: 'القرآن', sub: 'قراءة · استماع · PDF' },
     { href: '#/hadith', key: 'hadith', title: 'الأحاديث', sub: 'قراءة · استماع · PDF' },
     { href: '#/duas', key: 'duas', title: 'الأدعية', sub: 'من حصن المسلم' },
     { href: '#/adhkar', key: 'adhkar', title: 'الأذكار', sub: 'صباح ومساء' },
+  ];
+  /* السيرة وقصص الأنبياء بينزلوا آخر الصفحة تحت المسبحة والتابات */
+  const tail = [
     { href: '#/seerah', key: 'seerah', title: 'السيرة النبوية', sub: 'قراءة · استماع' },
     { href: '#/anbiya', key: 'anbiya', title: 'قصص الأنبياء', sub: '١٩ قصة · صوت وPDF' },
   ];
 
   const ov = (window.SITE_CONTENT && SITE_CONTENT.subjects) || {};
-  subjects.forEach((it) => {
+  const applyOv = (list) => list.forEach((it) => {
     const o = ov[it.key];
     if (o && typeof o === 'object') {
       if (o.title) it.title = o.title;
       if (typeof o.sub === 'string') it.sub = o.sub;
     }
   });
+  applyOv(subjects);
+  applyOv(tail);
 
   if (typeof window.orderedKeys === 'function') {
     const order = window.orderedKeys(subjects.map((s) => s.key));
     subjects.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   }
 
-  const grid = el('div', 'subj-grid');
-  subjects.forEach((it) => {
-    const a = el('a', 'subj-card subj-' + it.key);
-    a.href = it.href;
-    const img = document.createElement('img');
-    img.className = 'subj-img';
-    img.src = 'assets/banners/subj-' + it.key + '.svg';
-    img.alt = '';
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    const name = el('span', 'subj-name', it.title);
-    const body = el('span', 'subj-body');
-    body.append(el('span', 'subj-sub', it.sub));
-    a.append(img, name, body);
-    grid.appendChild(a);
-  });
-  page.appendChild(grid);
+  const subjGrid = (list) => {
+    const grid = el('div', 'subj-grid');
+    list.forEach((it) => {
+      /* السيرة وقصص الأنبياء بقوا بنفس شكل التابات: رسم خطي والاسم في شريط فوقه */
+      const isArt = it.key === 'seerah' || it.key === 'anbiya';
+      const a = el('a', 'subj-card subj-' + it.key + (isArt ? ' subj-photo subj-art' : ''));
+      a.href = it.href;
+      const img = document.createElement('img');
+      img.className = 'subj-img';
+      img.src = 'assets/banners/' + (isArt ? 'orn-' : 'subj-') + it.key + (isArt ? '.svg' : '.svg');
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      const name = el('span', 'subj-name', it.title);
+      const body = el('span', 'subj-body');
+      body.append(el('span', 'subj-sub', it.sub));
+      a.append(img, name, body);
+      grid.appendChild(a);
+    });
+    return grid;
+  };
+
+  page.appendChild(subjGrid(subjects));
 
   /* المسبحة بعد الستة، بنفس مقاس كارت الصلاة */
   page.appendChild(bigSubjectCard('#/tasbih', 'tasbih', 'المسبحة', 'عدّاد تسبيح بالخرز'));
 
+  /* السيرة النبوية وقصص الأنبياء على طول تحت المسبحة */
+  page.appendChild(subjGrid(tail));
+
   page.appendChild(ornGrid([
-    { href: '#/quran/read', label: 'فهرس السور', icon: 'quran' },
-    { href: '#/search', label: 'بحث في القرآن', icon: 'tafsir' },
-    { href: '#/prayer', label: 'مواقيت الصلاة', icon: 'adhkar' },
-    { href: '#/imsakiya', label: 'امساكية رمضان', icon: 'tasbih' },
-    { href: '#/lessons', label: 'دروس وجلسات', icon: 'lessons' },
-    { href: '#/nasheed', label: 'أناشيد وتواشيح', icon: 'listen' }
+    { href: '#/quran/read', label: 'فهرس السور', icon: 'quran', img: 'assets/banners/orn-quran.svg' },
+    { href: '#/search', label: 'بحث في القرآن', icon: 'tafsir', img: 'assets/banners/orn-tafsir.svg' },
+    { href: '#/imsakiya', label: 'امساكية رمضان', icon: 'tasbih', img: 'assets/banners/orn-tasbih.svg', inBanner: true },
+    { href: '#/lessons', label: 'دروس وجلسات', icon: 'lessons', img: 'assets/banners/orn-lessons.svg' },
+    { href: '#/nasheed', label: 'أناشيد وتواشيح', icon: 'listen', img: 'assets/banners/orn-listen.svg' }
   ]));
 
   app.replaceChildren(page);
@@ -236,7 +306,7 @@ async function renderAnbiya() {
   view = { type: 'anbiya' };
   document.title = 'قصص الأنبياء — مشكاة';
   const page = el('div', 'page');
-  page.appendChild(sectionHead('قصص الأنبياء', 'قصة كل نبي كاملة في ملف صوت واحد', '#/'));
+  page.appendChild(sectionHead('قصص الأنبياء', '', '#/'));
 
   let data = null;
   try { data = await getJSON('data/anbiya/index.json'); } catch (e) { data = null; }
@@ -276,8 +346,6 @@ async function renderAnbiya() {
 
     const acts = el('div', 'lib-acts');
     const hasIt = hasPdf(it.id);
-    const pdfUrl = 'data/pdf/anbiya/' + it.id + '.pdf';
-    const pdfName = `قصص الأنبياء - ${it.name}.pdf`;
 
     const play = el('button', 'lib-btn', null);
     play.type = 'button';
@@ -286,25 +354,29 @@ async function renderAnbiya() {
     play.addEventListener('click', () => { if (window.libPlay) window.libPlay(it.url, play, 'قصة ' + it.name, seerahDur(it.sec) + ' · ملف واحد'); });
     acts.appendChild(play);
 
-    const pb = el('button', 'lib-btn lib-btn-pdf', null);
-    pb.innerHTML = ICON.download;
-    pb.type = 'button';
-    pb.setAttribute('aria-label', 'تحميل القصة PDF: ' + it.name);
-    pb.addEventListener('click', () => {
-      if (isIOS()) {
-        const a = document.createElement('a');
-        a.href = pdfUrl;
-        a.target = '_blank';
-        a.rel = 'noopener';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        return;
-      }
-      dlToggle(pdfUrl, pdfName, pb, 'application/pdf');
-    });
-    if (!hasIt) { pb.disabled = true; pb.title = 'ملف PDF مش جاهز'; }
-    acts.appendChild(pb);
+    if (hasIt) {
+      const rd = el('a', 'lib-btn lib-btn-link', 'قراءة');
+      rd.href = '#/anbiya/read/' + it.id;
+      rd.setAttribute('aria-label', 'قراءة القصة المصوّرة: ' + it.name);
+      acts.appendChild(rd);
+
+      /* علامة تحميل واحدة جوّاها جزئين: القصة PDF والصوت */
+      const split = el('span', 'lib-split');
+      const pdfHalf = el('button', 'lib-half lib-half-pdf', null);
+      pdfHalf.type = 'button';
+      pdfHalf.innerHTML = ICON.book;
+      pdfHalf.setAttribute('aria-label', 'تحميل القصة PDF: ' + it.name);
+      pdfHalf.addEventListener('click', () => dlToggle('data/pdf/anbiya/' + it.id + '.pdf',
+        `قصص الأنبياء - ${it.name}.pdf`, pdfHalf, 'application/pdf'));
+      const audHalf = el('button', 'lib-half', null);
+      audHalf.type = 'button';
+      audHalf.innerHTML = ICON.download;
+      audHalf.setAttribute('aria-label', 'تحميل صوت القصة: ' + it.name);
+      audHalf.addEventListener('click', () => dlToggle(it.url,
+        `قصص الأنبياء - ${it.name}.mp3`, audHalf));
+      split.append(pdfHalf, audHalf);
+      acts.appendChild(split);
+    }
 
     row.appendChild(acts);
     list.appendChild(row);
@@ -312,13 +384,6 @@ async function renderAnbiya() {
     page.appendChild(card);
   });
 
-  if (data.video) {
-    const v = el('a', 'btn anbiya-video', 'شاهد السلسلة على يوتيوب');
-    v.href = data.video;
-    v.target = '_blank';
-    v.rel = 'noopener noreferrer';
-    page.appendChild(v);
-  }
   app.replaceChildren(page);
   window.scrollTo({ top: 0 });
 }
@@ -330,8 +395,7 @@ function renderHadithHub() {
   page.appendChild(sectionHead('الأحاديث', 'عشرة كتب بالنص العربي', '#/'));
   page.appendChild(optionGrid([
     { href: '#/hadith/read', key: 'hadith', title: 'قراءة', sub: '٣٦ ألف حديث' },
-    { href: '#/audio/hadith', key: 'listen', title: 'استماع وتحميل', sub: 'تسجيلات الكتب · بدون نت' },
-    { href: '#/pdf', key: 'pdf', title: 'PDF', sub: 'صحيح البخاري' },
+    { href: '#/audio/hadith', key: 'listen', title: 'استماع وتحميل', sub: 'تسجيلات الكتب' },
   ]));
   app.replaceChildren(page);
 }
@@ -392,8 +456,7 @@ function renderAdhkarHub() {
     page.appendChild(wrow);
 
     const more = el('div', 'adh-daily');
-    [['#/audio/adhkar', 'استماع وتحميل الأذكار'],
-     ['#/pdf/view/adhkar-duas', 'ملف PDF للأذكار والأدعية']].forEach(([href, name]) => {
+    [['#/audio/adhkar', 'استماع وتحميل الأذكار']].forEach(([href, name]) => {
       const a = el('a', 'adh-mini');
       a.href = href;
       a.appendChild(el('span', 'adh-mini-name', name));
@@ -410,8 +473,8 @@ function renderDuasHub() {
   page.appendChild(sectionHead('الأدعية', 'من حصن المسلم — قراءة واستماع وتحميل', '#/'));
   page.appendChild(optionGrid([
     { href: '#/duas/read', key: 'duas', title: 'قراءة', sub: '١٣١ بابًا من الأدعية' },
-    { href: '#/audio/duas', key: 'download', title: 'استماع وتحميل', sub: 'بالصوت · بدون نت' },
-    { href: '#/pdf/view/adhkar-duas', key: 'pdf', title: 'PDF', sub: 'أذكار وأدعية — معاينة وتحميل' },
+    { href: '#/audio/duas', key: 'listen', title: 'استماع', sub: 'بالصوت' },
+    { href: '#/audio/duas/download', key: 'download', title: 'تحميل', sub: 'صوت كل دعاء على جهازك' },
   ]));
   app.replaceChildren(page);
 }
@@ -631,19 +694,12 @@ async function renderMunshid(id) {
     const txt = el('span', 'ls-txt');
     txt.appendChild(el('span', 'ls-t', t.t));
     if (t.d) txt.appendChild(el('span', 'ls-d', t.d));
-    const dl = el('button', 'ns-dl');
-    dl.type = 'button';
-    dl.innerHTML = ICON.download;
-    dl.setAttribute('aria-label', 'تحميل: ' + t.t);
-    dl.addEventListener('click', () => {
-      if (typeof dlToggle === 'function') dlToggle(t.u, (m.name + ' - ' + t.t + '.mp3').replace(/[\\/:*?"<>|]/g, ''), dl);
-    });
     play.addEventListener('click', () => {
       player.queue = { list: m.tracks, i: ti, name: m.name };
       if (typeof playGeneric === 'function') playGeneric(t.t, m.name, t.u, play);
     });
     const acts = el('span', 'ns-acts');
-    acts.append(play, dl);
+    acts.append(play);
     row.append(acts, txt);
     rows.appendChild(row);
   });
@@ -847,7 +903,6 @@ const PDFS = [
   { file: 'hadith-bukhari-4.pdf', title: 'صحيح البخاري — الجزء ٤ (ص ٨٦٦–١١٥٣)', sub: 'النص الكامل مع رقم كل حديث' },
   { file: 'hadith-bukhari-5.pdf', title: 'صحيح البخاري — الجزء ٥ (ص ١١٥٤–١٤٤١)', sub: 'النص الكامل مع رقم كل حديث' },
   { file: 'hadith-bukhari-6.pdf', title: 'صحيح البخاري — الجزء ٦ (ص ١٤٤٢–١٧٢٩)', sub: 'النص الكامل مع رقم كل حديث' },
-  { file: 'adhkar-duas.pdf', title: 'أذكار وأدعية', sub: 'من حصن المسلم' },
 ];
 
 function pdfId(p) { return p.file.replace(/\.pdf$/, ''); }
@@ -899,35 +954,48 @@ function renderPdf() {
 function renderPdfViewer(id) {
   const p = pdfById(id);
   if (!p) { renderPdf(); return; }
+  renderPdfFile({
+    cacheId: pdfId(p),
+    title: p.title,
+    sub: p.sub,
+    fileUrl: 'data/pdf/' + p.file,
+    dlName: p.file,
+    backHref: '#/pdf',
+    backLabel: '→ رجوع للملفات',
+  });
+}
+
+/* عارض الملفات: نفس العارض بيخدم المصحف والكتب وقصص الأنبياء */
+function renderPdfFile(o) {
   view = { type: 'pdfview' };
-  document.title = p.title + ' — مشكاة';
+  document.title = o.title + ' — مشكاة';
   const page = el('div', 'page pdf-view-page');
 
-  const back = el('a', 'back-link', '→ رجوع للملفات');
-  back.href = '#/pdf';
+  const back = el('a', 'back-link', o.backLabel || '→ رجوع');
+  back.href = o.backHref || '#/pdf';
   page.appendChild(back);
 
   const head = el('div', 'pdf-view-head');
   const box = el('div', 'pdf-view-box');
-  box.append(el('h1', 'pdf-view-title', p.title), el('p', 'pdf-view-sub', p.sub));
+  box.append(el('h1', 'pdf-view-title', o.title), el('p', 'pdf-view-sub', o.sub || ''));
   let dl;
   if (isIOS()) {
     dl = el('a', 'btn small gold', 'تحميل');
-    dl.href = 'data/pdf/' + p.file;
+    dl.href = o.fileUrl;
   } else {
     dl = document.createElement('button');
     dl.type = 'button';
     dl.className = 'btn small gold';
     dl.textContent = 'تحميل';
     dl.addEventListener('click', () => {
-      dlToggle('data/pdf/' + p.file, p.file, dl, 'application/pdf');
+      dlToggle(o.fileUrl, o.dlName || o.fileUrl.split('/').pop(), dl, 'application/pdf');
     });
   }
-  dl.setAttribute('aria-label', 'تحميل ' + p.title);
+  dl.setAttribute('aria-label', 'تحميل ' + o.title);
   head.append(box, dl);
   page.appendChild(head);
 
-  const fileUrl = 'data/pdf/' + p.file;
+  const fileUrl = o.fileUrl;
   const open = el('a', 'btn small', 'فتح الملف في نافذة مستقلة');
   open.href = fileUrl;
   open.target = '_blank';
@@ -959,7 +1027,35 @@ function renderPdfViewer(id) {
   app.replaceChildren(page);
   window.scrollTo({ top: 0 });
 
-  window.__pdfStep = startPdfViewer({ id: pdfId(p), fileUrl, stage, canvas, note, count, prevB, nextB });
+  window.__pdfStep = startPdfViewer({ id: o.cacheId || fileUrl, fileUrl, stage, canvas, note, count, prevB, nextB });
+}
+
+/* قراءة القصة كاملة كصفحة جوه الموقع — من غير ملف يتفتح ولا يتحمّل */
+async function renderAnbiyaRead(id) {
+  view = { type: 'anbiya' };
+  let data = null;
+  try { data = await getJSON('data/anbiya/index.json'); } catch (e) { data = null; }
+  const it = data && data.items ? data.items.find((x) => x.id === id) : null;
+  if (!it) { location.hash = '#/anbiya'; return; }
+  document.title = 'قصة ' + it.name + ' — مشكاة';
+  const page = el('div', 'page');
+  page.appendChild(sectionHead('قصة ' + it.name, 'قصة مصوّرة مكتوبة', '#/anbiya'));
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
+
+  let html = '';
+  try {
+    const res = await fetch('data/anbiya/pages/' + id + '.html');
+    html = await res.text();
+  } catch (e) { html = ''; }
+  if (view.type !== 'anbiya') return;
+  if (!html) {
+    page.appendChild(el('p', 'sr-note', 'تعذّر فتح القصة دلوقتي. جرّب تاني.'));
+    return;
+  }
+  const story = el('div', 'anb-story');
+  story.innerHTML = html;
+  page.appendChild(story);
 }
 
 /* ---------- عارض PDF بتاعنا (pdf.js) ---------- */
@@ -1598,6 +1694,15 @@ function tickState() {
   return store.get('quran.adhkar', {}) || {};
 }
 
+/* زرار تحميل ملف PDF — كلمة «تحميل» بس */
+function pdfButton(href, saveAs, label) {
+  const a = el('a', 'btn small', null);
+  a.href = href;
+  if (saveAs) a.setAttribute('download', saveAs);
+  a.innerHTML = ICON.download + '<span>' + (label || 'تحميل') + '</span>';
+  return a;
+}
+
 /* صفحة أذكار واحدة: نص + صوت + عدّاد، ومفتاح حفظ لكل صفحة */
 function adhPage(opts) {
   const page = el('div', 'page');
@@ -1617,9 +1722,11 @@ function adhPage(opts) {
   page.append(counter, bar);
 
   const tools = el('div', 'surah-tools');
-  tools.appendChild(textButton('تحميل ' + opts.short,
-    () => items.map((it, i) => `${i + 1}. ${it.t}${it.r > 1 ? ` (${toAr(it.r)} مرات)` : ''}`).join('\n\n'),
-    () => opts.short + '.txt'));
+  tools.appendChild(opts.pdf
+    ? pdfButton(opts.pdf, (opts.title || opts.short) + '.pdf')
+    : textButton('تحميل ' + opts.short,
+      () => items.map((it, i) => `${i + 1}. ${it.t}${it.r > 1 ? ` (${toAr(it.r)} مرات)` : ''}`).join('\n\n'),
+      () => opts.short + '.txt'));
   page.appendChild(tools);
 
   const reset = el('button', 'btn small', 'إعادة الضبط');
@@ -1641,7 +1748,6 @@ function adhPage(opts) {
     if (item.r > 1) row.appendChild(el('span', 'adh-rep', `${toAr(item.r)} مرات`));
     if (item.au) {
       row.appendChild(window.readButton({ url: item.au, title: item.t.slice(0, 40) }));
-      row.appendChild(offlineButton(item.au));
     }
     const tick = el('button', 'tick', state[key] ? '✓ تم' : 'تم');
     tick.type = 'button';
@@ -1690,6 +1796,7 @@ function renderAdhkarSet(id, evening) {
       sub: 'حصن المسلم · بالنص كما ورد',
       key: (evening ? 'evening' : 'set') + '-' + set.id,
       short: evening ? 'أذكار المساء' : set.title,
+      pdf: 'data/pdf/adhkar/' + (evening ? 'evening' : 'set-' + set.id) + '.pdf',
       items,
       back: '#/adhkar',
     });
@@ -1710,7 +1817,8 @@ function renderWird(kind) {
       if (!it) return;
       items.push(it);
     });
-    adhPage({ title, sub: 'ورد واحد · يتقال كامل', key: 'wird-' + kind, short: title, items, back: '#/adhkar' });
+    adhPage({ title, sub: 'ورد واحد · يتقال كامل', key: 'wird-' + kind, short: title,
+      pdf: 'data/pdf/adhkar/wird-' + kind + '.pdf', items, back: '#/adhkar' });
   }).catch(() => app.replaceChildren(el('div', 'notice', 'تعذّر تحميل الورد.')));
 }
 
@@ -2065,16 +2173,19 @@ function routeExtra(path, params) {
   if (pv) { renderPdfViewer(pv[1]); return true; }
   if (path === '/pdf') { renderPdf(); return true; }
   if (path === '/offline') { renderOffline(); return true; }
+  if (path.startsWith('/anbiya/read/')) { renderAnbiyaRead(path.slice('/anbiya/read/'.length)); return true; }
   if (path === '/anbiya') { renderAnbiya(); return true; }
   if (path === '/seerah') { renderSeerahHub(); return true; }
   if (path === '/seerah/read') { renderSeerahRead(); return true; }
-  let sr = path.match(/^\/seerah\/read\/([a-z]+)$/);
+  let sr = path.match(/^\/seerah\/read\/([a-z0-9-]+)$/);
   if (sr) { renderSeerahChapter(sr[1]); return true; }
   if (path === '/seerah/stories') { renderSeerahStories(); return true; }
-  sr = path.match(/^\/seerah\/stories\/([a-z]+)$/);
+  sr = path.match(/^\/seerah\/stories\/([a-z0-9-]+)$/);
   if (sr) { renderSeerahStory(sr[1]); return true; }
   if (path === '/seerah/lessons') { renderSeerahLessons(); return true; }
   if (path === '/seerah/listen') { renderSeerahListen(); return true; }
+  let ssp = path.match(/^\/seerah\/listen\/([a-z0-9-]+)$/);
+  if (ssp) { renderSeerahSpeaker(ssp[1]); return true; }
   if (path === '/sources') { location.replace('#/'); return true; }
   if (path === '/tafsir' || path.startsWith('/tafsir/')) { renderTafsirUnavailable(); return true; }
   let m = path.match(/^\/tafsir\/([a-z]+)$/);
@@ -2761,10 +2872,11 @@ document.addEventListener('click', (e) => {
   };
   const svg = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (I[k] || I.book) + '</svg>';
 
+  /* الشريط من اليمين للشمال: القرآن الكريم، الصلاة، الرئيسية (في النص)، الأحاديث، المزيد */
   const items = [
-    { key: 'home',   href: '#/',       label: 'الرئيسية' },
-    { key: 'prayer', href: '#/prayer', label: 'الصلاة' },
     { key: 'quran',  href: '#/quran',  label: 'القرآن الكريم' },
+    { key: 'prayer', href: '#/prayer', label: 'الصلاة' },
+    { key: 'home',   href: '#/',       label: 'الرئيسية' },
     { key: 'hadith', href: '#/hadith', label: 'الأحاديث' },
     { key: 'more',   href: '#',        label: 'المزيد', sheet: true }
   ];
@@ -2818,7 +2930,9 @@ document.addEventListener('click', (e) => {
   sheet.className = 'msheet';
   sheet.hidden = true;
   const rows = more.map((r) => '<a class="msheet-row" href="' + r.href + '">' + svg(r.icon) + '<span>' + r.label + '</span></a>').join('');
-  sheet.innerHTML = '<div class="msheet-scrim"></div><div class="msheet-card">' + rows + '</div>';
+  /* سطر صغير أسفل الشيت: نسبة الصور الخارجية (ويكيميديا كومنز — CC BY / CC BY-SA) */
+  const credit = '<div class="msheet-credit">بعض الصور من ويكيميديا كومنز برخصة CC BY أو CC BY-SA</div>';
+  sheet.innerHTML = '<div class="msheet-scrim"></div><div class="msheet-card">' + rows + credit + '</div>';
   sheet.querySelector('.msheet-scrim').addEventListener('click', () => closeSheet());
   sheet.querySelectorAll('.msheet-row').forEach((r) => r.addEventListener('click', () => closeSheet()));
 

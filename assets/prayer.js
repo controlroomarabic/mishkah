@@ -888,7 +888,7 @@
     const loc = savedLoc();
 
     if (!loc) {
-      wrap.appendChild(el('div', 'hp-title', 'مواقيت الصلاة'));
+      wrap.appendChild(el('div', 'hp-title', 'مواقيت اليوم'));
       const b = el('button', 'btn small hp-enable', 'اعرف مواقيت الصلاة');
       b.type = 'button';
       b.addEventListener('click', async () => {
@@ -913,7 +913,7 @@
     const next = nextPrayer(pt, now);
 
     const head = el('div', 'hp-head');
-    head.appendChild(el('span', 'hp-title', 'مواقيت النهاردة'));
+    head.appendChild(el('span', 'hp-title', 'مواقيت اليوم'));
     const place = loc.place || '';
     if (place) head.appendChild(el('span', 'hp-place', place));
     wrap.appendChild(head);
