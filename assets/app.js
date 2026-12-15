@@ -11,7 +11,12 @@
 /* ---------- small helpers ---------- */
 
 const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
-const toAr = (n) => String(n).replace(/[0-9]/g, (d) => AR_DIGITS[+d]);
+/* أرقام عربية هندية في العربي، وأرقام إنجليزي (1 2 3) في الوضع الإنجليزي */
+const toAr = (n) => {
+  const s = String(n);
+  if (typeof window !== 'undefined' && window.LANG && window.LANG.isEn && window.LANG.isEn()) return s;
+  return s.replace(/[0-9]/g, (d) => AR_DIGITS[+d]);
+};
 const pad3 = (n) => String(n).padStart(3, '0');
 const $ = (sel, root = document) => root.querySelector(sel);
 const el = (tag, cls, text) => {
@@ -22,7 +27,7 @@ const el = (tag, cls, text) => {
 };
 
 function clock(seconds) {
-  if (!isFinite(seconds) || seconds < 0) return '٠:٠٠';
+  if (!isFinite(seconds) || seconds < 0) return (window.LANG && window.LANG.isEn && window.LANG.isEn()) ? '0:00' : '٠:٠٠';
   const s = Math.floor(seconds % 60);
   const m = Math.floor((seconds / 60) % 60);
   const h = Math.floor(seconds / 3600);
@@ -81,9 +86,40 @@ let searchLoad = null;
 
 /* ---------- theme & type size ---------- */
 
-function setTheme(name) {
+/* الثيم بيمشي مع الساعة: فاتح من ٦ الصبح لـ ٦ المغرب، وغامق بعد كده.
+   ولو المستخدم داس الزرار بنفسه، اختياره بيمشي لحد أقرب ٦ الصبح أو ٦ المغرب، وبعدها التلقائي يرجع. */
+const THEME_MANUAL_UNTIL = 'quran.theme.manual.until';
+
+function themeByClock(now) {
+  const h = (now || new Date()).getHours();
+  return (h >= 6 && h < 18) ? 'light' : 'dark';
+}
+
+function nextSwitchAt(now) {
+  const d = now || new Date();
+  const t = new Date(d.getTime());
+  t.setMinutes(0, 0, 0);
+  if (d.getHours() < 6) t.setHours(6);
+  else if (d.getHours() < 18) t.setHours(18);
+  else { t.setHours(6); t.setDate(t.getDate() + 1); }
+  return t.getTime();
+}
+
+function wantedTheme() {
+  const until = store.get(THEME_MANUAL_UNTIL, 0) || 0;
+  const manual = store.get('quran.theme.manual', null);
+  if (manual && until && Date.now() < until) return manual;
+  return themeByClock();
+}
+
+function setTheme(name, opts) {
+  const o = opts || {};
   document.documentElement.setAttribute('data-theme', name);
   store.set('quran.theme', name);
+  if (o.manual) {
+    store.set('quran.theme.manual', name);
+    store.set(THEME_MANUAL_UNTIL, nextSwitchAt(new Date()));
+  }
   const btn = $('#theme-toggle');
   if (btn) {
     btn.innerHTML = name === 'dark' ? ICON.sun : ICON.moon;
@@ -91,11 +127,18 @@ function setTheme(name) {
   }
   const tc = $('meta[name="theme-color"]');
   if (tc) tc.setAttribute('content', name === 'dark' ? '#0b1220' : '#d9c7a2');
+  if (typeof window.paintThemeArt === 'function') window.paintThemeArt();
+}
+
+function themeTick() {
+  const want = wantedTheme();
+  if (want !== document.documentElement.getAttribute('data-theme')) setTheme(want);
 }
 
 function initTheme() {
-  const saved = store.get('quran.theme', null);
-  setTheme(saved || 'dark');
+  setTheme(wantedTheme());
+  setInterval(themeTick, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) themeTick(); });
 }
 
 function applyFont() {
@@ -438,7 +481,7 @@ function playGeneric(title, sub, url, btn) {
   }
   if (player.btn && player.btn !== btn) player.btn.innerHTML = ICON.play;
   player.on = true;
-  player.generic = { title: title || '', sub: sub || '', url };
+  player.generic = { title: title || '', sub: sub || '', url, queue: [] };
   player.btn = btn || null;
   player.loading = true;
   player.failed = false;
@@ -454,6 +497,14 @@ function playGeneric(title, sub, url, btn) {
   paintTimes();
 }
 window.playGeneric = playGeneric;
+
+/* تشغيل أكتر من ملف ورا بعض (تفسير سورة مثلًا) في نفس المشغّل */
+function playGenericList(title, sub, urls, btn) {
+  if (!urls || !urls.length) return;
+  playGeneric(title, sub, urls[0], btn);
+  if (player.generic && player.generic.url === urls[0]) player.generic.queue = urls.slice(1);
+}
+window.playGenericList = playGenericList;
 
 /** Play one surah from a specific reciter, used by the reciter cards. */
 function playSurahByReciter(n, r) {
@@ -611,6 +662,15 @@ audio.addEventListener('timeupdate', paintTimes);
 audio.addEventListener('loadedmetadata', paintTimes);
 audio.addEventListener('ended', () => {
   player.loading = false;
+  if (player.generic && player.generic.queue && player.generic.queue.length) {
+    const next = player.generic.queue.shift();
+    player.generic.url = next;
+    audio.src = next;
+    const pr = audio.play();
+    if (pr && pr.catch) pr.catch(() => {});
+    paintPlayer();
+    return;
+  }
   if (player.word) {
     player.word = null;
     paintWord(0, 0);
@@ -1524,7 +1584,7 @@ function wireChrome() {
   wireAdminWord();
   $('#theme-toggle').addEventListener('click', () => {
     const now = document.documentElement.getAttribute('data-theme');
-    setTheme(now === 'dark' ? 'light' : 'dark');
+    setTheme(now === 'dark' ? 'light' : 'dark', { manual: true });
   });
   $('#fs-minus').addEventListener('click', () => { fontIndex--; applyFont(); });
   $('#fs-plus').addEventListener('click', () => { fontIndex++; applyFont(); });

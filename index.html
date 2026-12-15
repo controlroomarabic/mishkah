@@ -17,7 +17,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b1220">
-<link rel="stylesheet" href="assets/style.css?v=405">
+<link rel="stylesheet" href="assets/style.css?v=522f">
 </head>
 <body>
 
@@ -35,9 +35,6 @@
       <span class="wm-orn wm-orn-l" aria-hidden="true"></span>
     </span>
   </a>
-  <button type="button" class="hdr-app" id="app-qr-btn" aria-label="تطبيق مشكاة">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M12 7.6v5.6"/><path d="m9.5 10.7 2.5 2.5 2.5-2.5"/><path d="M10.3 18.4h3.4"/></svg>
-  </button>
   </div>
   <nav class="topnav" aria-label="أدوات">
     <a class="navlink" href="#/search" aria-label="بحث">
@@ -49,10 +46,15 @@
       <button type="button" id="fs-plus" aria-label="تكبير الخط">أ+</button>
     </div>
     <button type="button" class="iconbtn" id="theme-toggle" aria-label="الوضع الليلي"></button>
+    <button type="button" class="iconbtn lang-btn" id="lang-toggle" aria-label="Switch to English">EN</button>
+    <button type="button" class="iconbtn hdr-app" id="app-qr-btn" aria-label="تطبيق مشكاة">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M12 7.6v5.6"/><path d="m9.5 10.7 2.5 2.5 2.5-2.5"/><path d="M10.3 18.4h3.4"/></svg>
+    </button>
   </nav>
 </header>
 
 <div class="masthead" id="masthead" hidden>
+  <span class="mh-clock" id="mh-time"></span>
   <span class="mh-orn" aria-hidden="true"></span>
   <span class="mh-name">مشكاة</span>
   <span class="mh-orn mh-orn-l" aria-hidden="true"></span>
@@ -63,7 +65,7 @@
   <span class="db-dot">·</span>
   <span class="db-item" id="db-greg"></span>
 </div>
-<div class="ticker" aria-hidden="true"><div class="ticker-track" id="ticker-track"></div></div>
+<div class="ticker" aria-hidden="true" data-no-i18n><div class="ticker-track" id="ticker-track"></div></div>
 
 <main id="app" tabindex="-1"></main>
 
@@ -87,17 +89,19 @@
 
 
 <script src="assets/vendor/adhan.min.js"></script>
+<script src="assets/i18n.js?v=519"></script>
 <script src="assets/content.js?v=405"></script>
 <script src="assets/app.js?v=405"></script>
-<script src="assets/extra.js?v=405"></script>
-<script src="assets/prayer.js?v=405"></script>
-<script src="assets/library.js?v=405"></script>
+<script src="assets/extra.js?v=522"></script>
+<script src="assets/qibla.js?v=519"></script>
+<script src="assets/prayer.js?v=519b"></script>
+<script src="assets/library.js?v=522"></script>
 <script src="assets/seerah.js?v=405"></script>
 <script src="assets/allaudio.js?v=405"></script>
 <div class="install-toast" id="install-toast" hidden></div>
 <script>
 if ("serviceWorker" in navigator) {
-  var MYBUILD = "416";
+  var MYBUILD = "522";
   var busy = false;
   function checkUpdate() {
     if (busy) return;

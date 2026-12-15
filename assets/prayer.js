@@ -10,7 +10,11 @@
 (function () {
   const PIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>';
   const AR = '٠١٢٣٤٥٦٧٨٩';
-  const ar = (v) => String(v).replace(/[0-9]/g, (d) => AR[+d]);
+  const ar = (v) => {
+    const s = String(v);
+    if (isEn()) return s;
+    return s.replace(/[0-9]/g, (d) => AR[+d]);
+  };
 
   const DEVICE_TZ = (() => {
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo'; }
@@ -33,14 +37,38 @@
     hijriFmt.formatToParts(d).forEach((x) => { p[x.type] = x.value; });
     return { day: +p.day, month: +p.month, year: +p.year };
   }
+  /* أسماء الشهور والأيام بالإنجليزي لما اللغة إنجليزي (والأرقام تفضل عربية زي ما هي) */
+  const HIJRI_MONTHS_EN = ['Muharram', 'Safar', 'Rabi\u02BB I', 'Rabi\u02BB II', 'Jumada I', 'Jumada II',
+    'Rajab', 'Shaban', 'Ramadan', 'Shawwal', 'Dhul Qa\u02BBdah', 'Dhul Hijjah'];
+  const GREG_MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+    'August', 'September', 'October', 'November', 'December'];
+  const DAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const isEn = () => !!(window.LANG && window.LANG.isEn && window.LANG.isEn());
+
   function hijriText(d) {
     const h = hijri(d);
+    if (isEn()) return `${ar(h.day)} ${HIJRI_MONTHS_EN[h.month - 1]} ${ar(h.year)} AH`;
     return `${ar(h.day)} ${HIJRI_MONTHS[h.month - 1]} ${ar(h.year)} هـ`;
   }
+  /* الإمساك والإفطار بيظهروا في رمضان وفي اليوم اللي قبله بس */
+  function imsakVisible(now) {
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const t = hijri(today);
+    if (t.month === 9) return true;
+    const tom = new Date(today.getTime() + 86400000);
+    return hijri(tom).month === 9;
+  }
+
   function gregText(d) {
+    if (isEn()) return `${DAYS_EN[d.getDay()]} ${ar(d.getDate())} ${GREG_MONTHS_EN[d.getMonth()]} ${ar(d.getFullYear())}`;
     return `${DAYS[d.getDay()]} ${ar(d.getDate())} ${GREG_MONTHS[d.getMonth()]} ${ar(d.getFullYear())} م`;
   }
-  const fmtTime = (d) => (d ? timeFmt.format(d) : '—');
+  const timeFmtEn = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+  const fmtTime = (d) => {
+    if (!d) return '—';
+    if (!isEn()) return timeFmt.format(d);
+    return toAr(timeFmtEn.format(d));
+  };
 
   /* ---------- حساب المواقيت ---------- */
 
@@ -123,14 +151,17 @@
   }
 
   function coordsText(lat, lon) {
-    const f = (v, pos, neg) => ar(Math.abs(v).toFixed(3).replace('.', '\u066b')) + '° ' + (v >= 0 ? pos : neg);
+    const en = isEn();
+    const dec = (v) => (en ? Math.abs(v).toFixed(3) : ar(Math.abs(v).toFixed(3).replace('.', '\u066b')));
+    const f = (v, pos, neg) => dec(v) + '° ' + (v >= 0 ? pos : neg);
+    if (en) return `${f(lat, 'N', 'S')}, ${f(lon, 'E', 'W')}`;
     return `${f(lat, 'ش', 'ج')}، ${f(lon, 'ق', 'غ')}`;
   }
 
   function placeLine(loc) {
     const name = loc.place || '';
     const c = coordsText(loc.lat, loc.lon);
-    return name ? `${name} · ${c}` : `موقعك الحالي · ${c}`;
+    return name ? `${name} · ${c}` : `${isEn() ? 'Your location' : 'موقعك الحالي'} · ${c}`;
   }
 
   /* ---------- واجهة مشتركة: طلب الموقع ---------- */
@@ -403,6 +434,27 @@
       const mm = mins % 60;
       leftEl.textContent = hh ? `بعد ${ar(hh)} ساعة و${ar(mm)} دقيقة` : `بعد ${ar(mm)} دقيقة`;
     }
+    /* النقطة الحمرا بتتنقل لوحدها للصلاة اللي بعدها أول ما الصلاة الحالية تخلص */
+    document.querySelectorAll('.pt-table .pt-row').forEach((r) => {
+      const k = r.dataset.k;
+      const isNext = k === n.nx.k;
+      r.classList.toggle('is-next', isNext);
+      const nm = r.querySelector('.pt-name');
+      const dot = nm ? nm.querySelector('.pt-dot-row') : null;
+      if (isNext && nm && !dot) nm.appendChild(el('span', 'pt-dot pt-dot-row'));
+      if (!isNext && dot) dot.remove();
+      const t = r.querySelector('.pt-time');
+      if (t && n.pt[k]) t.textContent = fmtTime(n.pt[k]);
+    });
+    /* نفس الحكاية في كارت مواقيت اليوم اللي في الرئيسية */
+    document.querySelectorAll('.hp-row .hp-cell').forEach((c) => {
+      const k = c.dataset.k;
+      c.classList.toggle('is-next', k === n.nx.k);
+      const t = c.querySelector('.hp-time');
+      if (t && n.pt[k]) t.textContent = fmtTime(n.pt[k]);
+    });
+    const ims = document.querySelector('.hp-ims');
+    if (ims) ims.textContent = `الإمساك ${fmtTime(n.pt.fajr)} · الإفطار ${fmtTime(n.pt.maghrib)}`;
   }
   setInterval(refreshNextLine, 30000);
 
@@ -410,7 +462,7 @@
     const box = el('div', 'pt-alerts');
     const head = el('div', 'pt-alerts-head');
     head.appendChild(el('span', 'pt-alerts-h', 'تنبيهات الصلاة'));
-    const state = el('span', 'pt-alerts-state', alertsOn() && canNotify() ? 'شغالة ✓' : 'مقفولة');
+    const state = el('span', 'pt-alerts-state', alertsOn() && canNotify() ? 'تشغيل' : 'إيقاف');
     state.classList.toggle('is-on', alertsOn() && canNotify());
     head.appendChild(state);
     box.appendChild(head);
@@ -431,55 +483,40 @@
     });
     box.appendChild(pattern);
 
-    const acts = el('div', 'pt-alerts-acts');
+    /* زرار واحد متحرك (سويتش) بدل تشغيل/إيقاف */
     const live = alertsOn() && canNotify();
-    const onBtn = el('button', 'btn small pt-al-on' + (live ? ' is-on' : ''), 'شغّل التنبيهات');
-    onBtn.type = 'button';
-    onBtn.setAttribute('aria-pressed', live ? 'true' : 'false');
-    onBtn.addEventListener('click', async () => {
-      if (alertsOn() && canNotify()) return;
+    const acts = el('div', 'pt-alerts-acts');
+    const sw = el('button', 'pt-switch' + (live ? ' is-on' : ''), '');
+    sw.type = 'button';
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-checked', live ? 'true' : 'false');
+    sw.setAttribute('aria-label', 'تنبيهات الصلاة');
+    sw.appendChild(el('span', 'pt-switch-knob'));
+
+    sw.addEventListener('click', async () => {
+      if (alertsOn() && canNotify()) {
+        store.set(ALERT_KEY, false);
+        scheduleAlerts(loc);
+        renderPrayerPage(loc);
+        return;
+      }
       if (!('Notification' in window)) {
         state.textContent = 'المتصفح مش بيدعم التنبيهات';
         return;
       }
       const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-      if (perm === 'granted') {
-        store.set(ALERT_KEY, true);
-        scheduleAlerts(loc);
-      } else {
-        store.set(ALERT_KEY, false);
-      }
+      store.set(ALERT_KEY, perm === 'granted');
+      if (perm === 'granted') scheduleAlerts(loc);
       renderPrayerPage(loc);
     });
-    const offBtn = el('button', 'btn small pt-al-off' + (live ? '' : ' is-on'), 'إيقاف التنبيهات');
-    offBtn.type = 'button';
-    offBtn.setAttribute('aria-pressed', live ? 'false' : 'true');
-    offBtn.addEventListener('click', () => {
-      if (!alertsOn()) return;
-      store.set(ALERT_KEY, false);
-      scheduleAlerts(loc);
-      renderPrayerPage(loc);
-    });
-    /* معاينة: بتطلق التنبيهات التلاتة من نفس مسار التنبيه الحقيقي */
-    const pvBtn = el('button', 'btn small pt-al-prev', 'معاينة');
-    pvBtn.type = 'button';
-    pvBtn.setAttribute('aria-label', 'معاينة التنبيهات الثلاثة');
-    pvBtn.addEventListener('click', () => {
-      const label = next ? next.label : 'الفجر';
-      const k = next ? next.k : 'fajr';
-      ALERT_KINDS.forEach((kind, i) => {
-        setTimeout(() => { fireAlert(kind, label, k, true); }, i * 1600);
-      });
-    });
-    acts.append(onBtn, offBtn);
+    acts.appendChild(sw);
     box.appendChild(acts);
-    box.appendChild(pvBtn);
 
     /* جوه تطبيق أندرويد الإشعارات بتتظبط من التطبيق نفسه، مش من إذن المتصفح */
     if (inApp()) {
-      box.appendChild(el('p', 'pt-alerts-note', 'التنبيهات بتتظبط من تطبيق مشكاة — نفس المفاتيح والمواعيد هنا وهناك.'));
+
     } else if (!alertsOn()) {
-      box.appendChild(el('p', 'pt-alerts-note', 'التنبيهات مقفولة — مفاتيح الصلوات محفوظة وبتشتغل أول ما تشغّلها.'));
+
     } else if (!canNotify()) {
       box.appendChild(el('p', 'pt-alerts-note', 'التنبيهات مقفولة من إعدادات المتصفح.'));
     }
@@ -557,7 +594,10 @@
       const table = el('div', 'pt-table');
       PRAYERS.forEach(([k, label]) => {
         const row = el('div', 'pt-row' + (next && next.k === k ? ' is-next' : '') + (k === 'sunrise' ? ' is-sun' : ''));
-        row.appendChild(el('span', 'pt-name', label));
+        row.dataset.k = k;
+        const nameEl = el('span', 'pt-name', label);
+        if (next && next.k === k) nameEl.appendChild(el('span', 'pt-dot pt-dot-row'));
+        row.appendChild(nameEl);
         row.appendChild(el('span', 'pt-time', fmtTime(pt[k])));
         if (k !== 'sunrise') {
           const on = kindsOn()[k] !== false;
@@ -565,7 +605,7 @@
           sw.type = 'button';
           sw.setAttribute('aria-pressed', on ? 'true' : 'false');
           sw.setAttribute('aria-label', `تنبيه ${label}`);
-          sw.innerHTML = '<span class="pt-sw-dot"></span><span class="pt-sw-txt">' + (on ? 'تشغيل' : 'إيقاف') + '</span>';
+          sw.innerHTML = '<span class="pt-sw-dot"></span>';
           sw.addEventListener('click', (e) => {
             e.stopPropagation();
             setKind(k, kindsOn()[k] === false);
@@ -599,11 +639,13 @@
       panels.times.appendChild(method);
 
       const actions = el('div', 'pt-actions');
-      const refresh = el('button', 'btn small', 'تحديث موقعي');
+      const refresh = el('button', 'btn small pt-refresh', null);
       refresh.type = 'button';
+      refresh.appendChild(el('span', 'pt-dot'));
+      refresh.appendChild(el('span', 'pt-refresh-lb', 'تحديث موقعي'));
       refresh.addEventListener('click', async () => {
         refresh.disabled = true;
-        refresh.textContent = 'بنقرأ موقعك…';
+        refresh.querySelector('.pt-refresh-lb').textContent = 'بنقرأ موقعك…';
         try {
           const pos = await askPosition();
           const name = await placeName(pos.lat, pos.lon);
@@ -611,15 +653,17 @@
           renderPrayerPage(savedLoc());
         } catch (e) {
           refresh.disabled = false;
-          refresh.textContent = 'تحديث موقعي';
+          refresh.querySelector('.pt-refresh-lb').textContent = 'تحديث موقعي';
           const st = el('p', 'loc-hint', 'مش قادرين نقرأ موقعك دلوقتي. اتأكد إن إذن الموقع مسموح في المتصفح وجرّب تاني.');
           actions.appendChild(st);
         }
       });
       actions.appendChild(refresh);
 
-      const ims = el('a', 'btn small', 'امساكية رمضان');
+      const ims = el('a', 'btn small pt-ims-btn', 'امساكية رمضان');
       ims.href = '#/imsakiya';
+      ims.setAttribute('aria-label', 'امساكية رمضان');
+      ims.title = 'امساكية رمضان';
       actions.appendChild(ims);
       panels.times.appendChild(actions);
     }
@@ -854,30 +898,53 @@
 
   /* ---------- الشريط والتاريخ فوق ---------- */
 
-  const TICKER_TEXT = 'اللهم صل وسلم وبارك على سيدنا محمد وعلى آله وصحبه أجمعين.';
+  const TICKER_TEXTS = [
+    'اللهم صل وسلم وبارك على سيدنا محمد وعلى آله وصحبه أجمعين.',
+    'اللهم صلِّ وسلم على نبينا محمد، عدد ما ذكره الذاكرون، وغفل عن ذكره الغافلون.',
+  ];
 
-  function tickerLine() {
-    return TICKER_TEXT;
+  function tickerLines() {
+    return TICKER_TEXTS.slice();
+  }
+
+  /* الساعة جنب التاريخ: ١٢ ساعة مع صباحاً/مساءً */
+  function clockText(d) {
+    let h = d.getHours();
+    const en = isEn();
+    const half = en ? (h < 12 ? 'AM' : 'PM') : (h < 12 ? 'صباحاً' : 'مساءً');
+    h = h % 12;
+    if (h === 0) h = 12;
+    const m = d.getMinutes();
+    return toAr(h) + ':' + (m < 10 ? toAr(0) : '') + toAr(m) + ' ' + half;
+  }
+
+  function paintClock() {
+    const el = document.getElementById('mh-time');
+    if (el) el.textContent = clockText(new Date());
   }
 
   function paintDates() {
     const now = new Date();
     const hj = document.getElementById('db-hijri');
     const gr = document.getElementById('db-greg');
+    paintClock();
     const track = document.getElementById('ticker-track');
     if (hj) hj.textContent = hijriText(now);
     if (gr) gr.textContent = gregText(now);
     const ticker = document.querySelector('.ticker');
     if (track) {
-      const text = tickerLine();
-      if (!text) {
+      const lines = tickerLines().filter(Boolean);
+      if (!lines.length) {
         track.replaceChildren();
         if (ticker) ticker.hidden = true;
         return;
       }
       if (ticker) ticker.hidden = false;
       track.replaceChildren();
-      for (let i = 0; i < 4; i++) track.appendChild(el('span', 'ticker-item', text + ' - '));
+      /* الصيغتين جنب بعض وعلامة مشكاة قبل كل واحدة */
+      for (let i = 0; i < 3; i++) {
+        lines.forEach((t) => track.appendChild(el('span', 'ticker-item', '◆ ' + t + ' ')));
+      }
     }
   }
 
@@ -888,9 +955,13 @@
     const loc = savedLoc();
 
     if (!loc) {
-      wrap.appendChild(el('div', 'hp-title', 'مواقيت اليوم'));
-      const b = el('button', 'btn small hp-enable', 'اعرف مواقيت الصلاة');
+      const head0 = el('div', 'hp-head');
+      head0.appendChild(el('span', 'hp-title', 'مواقيت اليوم'));
+      const b = document.createElement('button');
       b.type = 'button';
+      b.className = 'hp-place hp-place-btn';
+      b.textContent = 'اعرف موقعك';
+      b.setAttribute('aria-label', 'تحديد موقعك لمعرفة المواقيت');
       b.addEventListener('click', async () => {
         b.disabled = true;
         b.textContent = 'بنقرأ موقعك…';
@@ -904,7 +975,8 @@
           b.textContent = 'اسمح بالموقع من المتصفح وجرّب تاني';
         }
       });
-      wrap.appendChild(b);
+      head0.appendChild(b);
+      wrap.appendChild(head0);
       return wrap;
     }
 
@@ -914,13 +986,34 @@
 
     const head = el('div', 'hp-head');
     head.appendChild(el('span', 'hp-title', 'مواقيت اليوم'));
-    const place = loc.place || '';
-    if (place) head.appendChild(el('span', 'hp-place', place));
+    /* اسم المكان: بالضغط عليه بيعمل بحث على موقعك الحالي ويغيّره */
+    const place = loc.place || 'تغيير الموقع';
+    const placeBtn = document.createElement('button');
+    placeBtn.type = 'button';
+    placeBtn.className = 'hp-place hp-place-btn';
+    placeBtn.textContent = place;
+    placeBtn.setAttribute('aria-label', 'تغيير الموقع');
+    placeBtn.addEventListener('click', async () => {
+      const before = placeBtn.textContent;
+      placeBtn.disabled = true;
+      placeBtn.textContent = 'بنبحث عن موقعك…';
+      try {
+        const pos = await askPosition();
+        const name = await placeName(pos.lat, pos.lon);
+        saveLoc({ lat: pos.lat, lon: pos.lon, acc: pos.acc, at: pos.at, place: name });
+        if (typeof renderHome === 'function') renderHome();
+      } catch (e) {
+        placeBtn.disabled = false;
+        placeBtn.textContent = before;
+      }
+    });
+    head.appendChild(placeBtn);
     wrap.appendChild(head);
 
     const row = el('div', 'hp-row');
     [['fajr', 'الفجر'], ['dhuhr', 'الظهر'], ['asr', 'العصر'], ['maghrib', 'المغرب'], ['isha', 'العشاء']].forEach(([k, label]) => {
       const c = el('span', 'hp-cell' + (next && next.label === label ? ' is-next' : ''));
+      c.dataset.k = k;
       c.appendChild(el('span', 'hp-name', label));
       c.appendChild(el('span', 'hp-time', fmtTime(pt[k])));
       row.appendChild(c);
@@ -929,14 +1022,186 @@
 
     const foot = el('div', 'hp-foot');
     foot.appendChild(el('span', 'hp-ims', `الإمساك ${fmtTime(pt.fajr)} · الإفطار ${fmtTime(pt.maghrib)}`));
-    const a1 = el('a', 'hp-chip', 'كل المواقيت');
-    a1.href = '#/prayer';
-    foot.appendChild(a1);
     wrap.appendChild(foot);
     return wrap;
   }
 
   window.prayerHomeCard = homeCard;
+  /* ---------- صفحة البوصلة ---------- */
+
+  function qiblaDistanceKm(lat, lon) {
+    const R = 6371;
+    const dLat = (KAABA.lat - lat) * Math.PI / 180;
+    const dLon = (KAABA.lon - lon) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat * Math.PI / 180) * Math.cos(KAABA.lat * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+    return Math.round(2 * R * Math.asin(Math.sqrt(a)));
+  }
+
+  function dirWord(b) {
+    const names = ['شمال', 'شمال شرق', 'شرق', 'جنوب شرق', 'جنوب', 'جنوب غرب', 'غرب', 'شمال غرب'];
+    return names[Math.round(((b % 360) + 360) % 360 / 45) % 8];
+  }
+
+  function compassSvg(size) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 240 240');
+    svg.setAttribute('class', 'qb-svg');
+    svg.style.width = size + 'px';
+    svg.style.height = size + 'px';
+    svg.setAttribute('aria-hidden', 'true');
+    let h = '<circle cx="120" cy="120" r="112" fill="none" stroke="rgba(212,162,76,.35)" stroke-width="1.6"/>';
+    h += '<circle cx="120" cy="120" r="94" fill="none" stroke="rgba(212,162,76,.18)" stroke-width="1"/>';
+    for (let d = 0; d < 360; d += 10) {
+      const a = (d - 90) * Math.PI / 180;
+      const major = d % 30 === 0;
+      const r1 = major ? 100 : 106;
+      h += '<line x1="' + (120 + r1 * Math.cos(a)).toFixed(1) + '" y1="' + (120 + r1 * Math.sin(a)).toFixed(1)
+        + '" x2="' + (120 + 112 * Math.cos(a)).toFixed(1) + '" y2="' + (120 + 112 * Math.sin(a)).toFixed(1)
+        + '" stroke="rgba(212,162,76,' + (major ? '.55' : '.2') + ')" stroke-width="' + (major ? '1.5' : '1') + '"/>';
+    }
+    h += '<text x="120" y="34" text-anchor="middle" fill="#9fb0c4" font-size="12">ش</text>';
+    h += '<text x="120" y="216" text-anchor="middle" fill="#9fb0c4" font-size="12">ج</text>';
+    h += '<text x="30" y="124" text-anchor="middle" fill="#9fb0c4" font-size="12">غ</text>';
+    h += '<text x="210" y="124" text-anchor="middle" fill="#9fb0c4" font-size="12">ق</text>';
+    svg.innerHTML = h;
+    const needle = document.createElementNS(NS, 'g');
+    needle.setAttribute('class', 'qb-needle');
+    needle.innerHTML =
+      '<line x1="120" y1="120" x2="120" y2="40" stroke="#d4a24c" stroke-width="3.4" stroke-linecap="round"/>'
+      + '<line x1="120" y1="120" x2="120" y2="176" stroke="rgba(212,162,76,.35)" stroke-width="2.6" stroke-linecap="round"/>'
+      + '<circle cx="120" cy="120" r="7" fill="#0b1220" stroke="#d4a24c" stroke-width="2.2"/>';
+    const kaaba = document.createElementNS(NS, 'g');
+    kaaba.innerHTML =
+      '<rect x="111" y="24" width="18" height="18" rx="3" fill="#1f6f5c" stroke="#e6c07a" stroke-width="1.6"/>'
+      + '<line x1="111" y1="31" x2="129" y2="31" stroke="#e6c07a" stroke-width="1.1"/>';
+    svg.appendChild(needle);
+    svg.appendChild(kaaba);
+    svg.__needle = needle;
+    svg.__kaaba = kaaba;
+    return svg;
+  }
+
+  function renderQiblaPage() {
+    view = { type: 'qibla' };
+    document.title = 'القبلة — مشكاة';
+    const page = el('div', 'page');
+    page.appendChild(sectionHead('القبلة', 'اتجاه القبلة من مكانك', '#/'));
+    const loc = savedLoc();
+
+    if (!loc) {
+      const box = el('div', 'qb-empty');
+      box.appendChild(el('p', 'qb-empty-t', 'محتاجين موقعك نحسب اتجاه القبلة.'));
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn small';
+      b.textContent = 'اعرف موقعك';
+      b.addEventListener('click', async () => {
+        b.disabled = true;
+        b.textContent = 'بنقرأ موقعك…';
+        try {
+          const pos = await askPosition();
+          const name = await placeName(pos.lat, pos.lon);
+          saveLoc({ lat: pos.lat, lon: pos.lon, acc: pos.acc, at: pos.at, place: name });
+          renderQiblaPage();
+        } catch (e) {
+          b.disabled = false;
+          b.textContent = 'اسمح بالموقع من المتصفح وجرّب تاني';
+        }
+      });
+      box.appendChild(b);
+      page.appendChild(box);
+      app.replaceChildren(page);
+      window.scrollTo({ top: 0 });
+      return;
+    }
+
+    const bearing = qiblaBearing(loc.lat, loc.lon);
+    const km = qiblaDistanceKm(loc.lat, loc.lon);
+    const card = el('div', 'qb-card');
+    const svg = compassSvg(250);
+    card.appendChild(svg);
+    page.appendChild(card);
+
+    /* زرار واحد واضح تحت البوصلة على طول: بيظهر بس لو البوصلة واقفة ومحتاجة تصريح */
+    const act = el('button', 'btn small qb-act', 'شغّل البوصلة');
+    act.type = 'button';
+    act.hidden = true;
+    act.addEventListener('click', () => {
+      if (!window.Qibla) return;
+      act.disabled = true;
+      Promise.resolve(window.Qibla.ask(true)).then((r) => {
+        act.disabled = false;
+        if (r !== 'granted') act.hidden = false;
+      });
+    });
+    page.appendChild(act);
+
+    const facts = el('div', 'qb-facts');
+    facts.appendChild(el('span', 'qb-big', `${Math.round(bearing)}°`));
+    facts.appendChild(el('span', 'qb-word', dirWord(bearing)));
+    facts.appendChild(el('span', 'qb-sub', `${loc.place ? loc.place + ' · ' : ''}مكة المكرمة · ${km.toLocaleString('en-US')} كم`));
+    page.appendChild(facts);
+
+    const hint = el('p', 'qb-hint', 'السهم الذهبي بيشاور على الكعبة. لفّ الموبايل على الأرض كأنه بوصلة، وامشي في اتجاه السهم.');
+    page.appendChild(hint);
+
+    const status = el('p', 'qb-state', '');
+    page.appendChild(status);
+
+
+    const spin = (heading) => {
+      const a = heading == null ? bearing : (bearing - heading + 360) % 360;
+      svg.__needle.setAttribute('transform', `rotate(${a.toFixed(1)} 120 120)`);
+      svg.__kaaba.setAttribute('transform', `rotate(${a.toFixed(1)} 120 120)`);
+    };
+    spin(null);
+
+    let unsub = null;
+    let wasIn = false;
+    const paintState = (st) => {
+      if (document.body.contains(svg)) wasIn = true;
+      else if (wasIn) { if (unsub) unsub(); if (window.Qibla) window.Qibla.pageIn(false); return; }
+      spin(st.heading);
+      if (st.state === 'live') {
+        status.textContent = 'العقرب بيتحرك مع الموبايل — لفّ الموبايل والسهم يفضل على الكعبة.';
+      } else if (st.state === 'starting') {
+        status.textContent = 'بنجهّز القبلة…';
+      } else if (st.state === 'need') {
+        status.textContent = 'دوس «شغّل البوصلة» مرة واحدة بس، وبعد كده هتشتغل لوحدها من غير ما نسألك تاني.';
+        act.hidden = false;
+      } else if (st.state === 'denied') {
+        status.textContent = 'المتصفح رفض إذن الاتجاه، ومش هنسأل تاني لوحدنا. اسمح بالوصول للحركة والاتجاه من إعدادات الجهاز، وبعدها دوس «شغّل البوصلة».';
+        act.hidden = false;
+      } else if (st.state === 'nope') {
+        status.textContent = 'الموبايل ده مش بيدّي اتجاه بوصلة، فالسهم متثبت على زاوية القبلة من الشمال.';
+      } else {
+        status.textContent = '';
+      }
+      if (st.state === 'live' || st.state === 'starting') act.hidden = true;
+    };
+
+    app.replaceChildren(page);
+    window.scrollTo({ top: 0 });
+    if (window.Qibla) { window.Qibla.pageIn(true); unsub = window.Qibla.sub(paintState); }
+  }
+
+  window.renderQiblaPage = renderQiblaPage;
+
+  /* ---------- بوصلة القبلة في الصفحة الرئيسية ---------- */
+
+  const KAABA = { lat: 21.422487, lon: 39.826206 };
+
+  function qiblaBearing(lat, lon) {
+    const R = Math.PI / 180;
+    const dLon = (KAABA.lon - lon) * R;
+    const y = Math.sin(dLon);
+    const x = Math.cos(lat * R) * Math.tan(KAABA.lat * R) - Math.sin(lat * R) * Math.cos(dLon);
+    const b = Math.atan2(y, x) / R;
+    return (b + 360) % 360;
+  }
+
+
 
   /* ---------- وصل الصفحات بالراوتر ---------- */
 
@@ -946,6 +1211,10 @@
       const t = path.split('/')[2];
       if (t && ['times', 'adhan', 'sunan', 'duas', 'khatma'].indexOf(t) > -1) prayerTab = t;
       renderPrayerPage(savedLoc());
+      return true;
+    }
+    if (path === '/qibla' || path.startsWith('/qibla/')) {
+      renderQiblaPage();
       return true;
     }
     if (path === '/imsakiya' || path.startsWith('/imsakiya/')) {
@@ -962,6 +1231,8 @@
     paintDates();
   }
   setInterval(paintDates, 60000);
+  setInterval(paintClock, 10000);
+  window.paintDatesNow = paintDates;
 
   /* لو التنبيهات متسجّلة، بنجدولها مع فتح الموقع */
   if (alertsOn() && canNotify()) {

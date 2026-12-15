@@ -212,6 +212,16 @@ function paintWatermarkWords() {
     + '<text x="100" y="158" text-anchor="middle" font-family="Amiri, Amiri Quran, serif" font-size="22" fill="currentColor" stroke="none">مشكاة</text>'
     + '</svg>';
 
+  /* صفحات الأيقونات: علامة واحدة كبيرة في نص الشاشة بدل التكرار */
+  if (document.body.classList.contains('is-hub')) {
+    const one = document.createElement('div');
+    one.className = 'bg-emblem-wrap is-hub-one';
+    one.setAttribute('aria-hidden', 'true');
+    one.innerHTML = EMBLEM;
+    mark.appendChild(one);
+    return;
+  }
+
   const step = Math.max(380, Math.round(window.innerHeight * 0.86));
   const total = Math.max(document.documentElement.scrollHeight, window.innerHeight);
   const count = Math.min(16, Math.max(3, Math.ceil(total / step)));

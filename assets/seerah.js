@@ -31,6 +31,112 @@ async function seerahData() {
   return seerahStore.data;
 }
 
+/* ---------- استماع لنصوص السيرة (صوت مسجّل مسبقًا) ---------- */
+const ttsStore = { data: null, audio: null, btn: null };
+async function ttsData() {
+  if (ttsStore.data) return ttsStore.data;
+  try { ttsStore.data = await getJSON('data/seerah/tts.json'); } catch (e) { ttsStore.data = { items: {} }; }
+  return ttsStore.data;
+}
+function ttsAudio() {
+  if (!ttsStore.audio) {
+    const a = new Audio();
+    a.preload = 'none';
+    a.addEventListener('ended', () => {
+      if (a.__keep) return;
+      if (ttsStore.btn) { ttsStore.btn.classList.remove('is-on'); ttsStore.btn = null; }
+    });
+    a.addEventListener('error', () => { if (ttsStore.btn) { ttsStore.btn.classList.remove('is-on'); ttsStore.btn = null; } });
+    ttsStore.audio = a;
+  }
+  return ttsStore.audio;
+}
+function ttsStop() {
+  if (ttsStore.audio) { try { ttsStore.audio.pause(); } catch (e) { /* مفيش */ } }
+  if (ttsStore.btn) { ttsStore.btn.classList.remove('is-on'); ttsStore.btn = null; }
+}
+if (typeof window !== 'undefined') window.addEventListener('hashchange', ttsStop);
+
+const TTS_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12 8 5.2Z" fill="currentColor"/></svg>';
+const TTS_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="3.6" height="14" rx="1" fill="currentColor"/><rect x="13.4" y="5" width="3.6" height="14" rx="1" fill="currentColor"/></svg>';
+
+function ttsListButton(ids) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'sr-tts sr-tts-wide';
+  b.setAttribute('aria-label', 'استماع للنص كامل');
+  b.innerHTML = TTS_PLAY + '<span class="sr-tts-lb">استماع</span>';
+  const a = ttsAudio();
+  let i = 0;
+  const stop = () => {
+    a.__keep = false;
+    b.classList.remove('is-on');
+    b.innerHTML = TTS_PLAY + '<span class="sr-tts-lb">استماع</span>';
+    ttsStore.btn = null;
+  };
+  const playAt = async (k) => {
+    const d = await ttsData();
+    const it = d.items && d.items[ids[k]];
+    if (!it) { stop(); return; }
+    a.setAttribute('data-src', it.f);
+    a.src = it.f;
+    a.currentTime = 0;
+    const p = a.play();
+    if (p && p.catch) p.catch(() => stop());
+  };
+  a.addEventListener('ended', () => {
+    if (!b.classList.contains('is-on')) return;
+    i += 1;
+    if (i < ids.length) playAt(i); else stop();
+  });
+  b.addEventListener('click', () => {
+    if (ttsStore.btn === b && !a.paused) { a.pause(); stop(); return; }
+    if (ttsStore.btn && ttsStore.btn !== b) {
+      ttsStore.btn.classList.remove('is-on');
+      ttsStore.btn.innerHTML = TTS_PLAY + '<span class="sr-tts-lb">استماع</span>';
+    }
+    ttsStore.btn = b;
+    a.__keep = true;
+    b.classList.add('is-on');
+    b.innerHTML = TTS_PAUSE + '<span class="sr-tts-lb">إيقاف</span>';
+    i = 0;
+    playAt(0);
+  });
+  return b;
+}
+
+function ttsButton(id) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'sr-tts';
+  b.setAttribute('aria-label', 'استماع للنص');
+  b.innerHTML = TTS_PLAY;
+  b.addEventListener('click', async () => {
+    const d = await ttsData();
+    const it = d.items && d.items[id];
+    if (!it) return;
+    const a = ttsAudio();
+    if (ttsStore.btn === b && !a.paused) { a.pause(); b.classList.remove('is-on'); b.innerHTML = TTS_PLAY; ttsStore.btn = null; return; }
+    if (ttsStore.btn && ttsStore.btn !== b) { ttsStore.btn.classList.remove('is-on'); ttsStore.btn.innerHTML = TTS_PLAY; }
+    ttsStore.btn = b;
+    b.classList.add('is-on');
+    b.innerHTML = TTS_PAUSE;
+    if (a.getAttribute('data-src') !== it.f) { a.setAttribute('data-src', it.f); a.src = it.f; }
+    a.currentTime = 0;
+    const p = a.play();
+    if (p && p.catch) p.catch(() => { b.classList.remove('is-on'); b.innerHTML = TTS_PLAY; ttsStore.btn = null; });
+  });
+  return b;
+}
+
+/* فقرة نص + زرار استماع صغير جنبها */
+function ttsPara(text, id, cls) {
+  const row = el('div', 'sr-para');
+  row.appendChild(ttsButton(id));
+  row.appendChild(el('p', cls, text));
+  return row;
+}
+
 /* بنر رسم خطي أعلى التاب */
 function srOrnBanner(name) {
   const box = el('div', 'sr-pbanner sr-pbanner-art');
@@ -97,7 +203,7 @@ async function renderSeerahRead() {
   document.title = 'السيرة المكتوبة — مشكاة';
   const page = el('div', 'page');
   page.appendChild(srSection('السيرة المكتوبة', 'فصول مرتبة بالتاريخ', '#/seerah'));
-  page.appendChild(srBanner('dawn'));
+  /* البوستر اللي كان فوق اتشال — الصفحة تبدأ بالفصول على طول */
   const d = await seerahData();
   if (view.type !== 'seerah') return;
   const list = el('div', 'sr-list');
@@ -134,7 +240,7 @@ async function renderSeerahChapter(id) {
   const page = el('div', 'page');
   page.appendChild(srSection(c.title, c.when, '#/seerah/read'));
   const body = el('div', 'sr-chap');
-  body.appendChild(el('p', 'sr-text', c.text));
+  body.appendChild(ttsPara(c.text, `ch-${c.id}`, 'sr-text'));
   c.evidence.forEach((ev) => body.appendChild(srQuoteBlock(ev)));
   page.appendChild(body);
 
@@ -230,7 +336,12 @@ async function renderSeerahStory(id) {
   /* القصة كاملة ثم العبرة — النص من مصدر مذكور تحته */
   if (s.narr && s.narr.length) {
     const story = el('div', 'sr-narr');
-    story.appendChild(el('span', 'sr-quote-label', 'القصة'));
+    const storyHead = el('div', 'sr-narr-head');
+    storyHead.appendChild(el('span', 'sr-quote-label', 'القصة'));
+    const ids = s.narr.map((_, i) => `${s.id}-n${i + 1}`);
+    if (s.lesson) ids.push(`${s.id}-lesson`);
+    storyHead.appendChild(ttsListButton(ids));
+    story.appendChild(storyHead);
     s.narr.forEach((par) => story.appendChild(el('p', 'sr-narr-p', par)));
     if (s.src) {
       const src = el('a', 'sr-narr-src');
@@ -254,7 +365,7 @@ async function renderSeerahLessons() {
   document.title = 'مواقف ودروس من الحياة اليومية — مشكاة';
   const page = el('div', 'page');
   page.appendChild(srSection('مواقف ودروس من الحياة اليومية', 'من السيرة إلى يومك', '#/seerah'));
-  page.appendChild(srBanner('scales'));
+  /* الصورة/البوستر اللي كان فوق اتشال — الصفحة تبدأ بالعنوان والمحتوى */
   const d = await seerahData();
   if (view.type !== 'seerah') return;
   d.lessons.forEach((l) => {
@@ -312,22 +423,33 @@ async function renderSeerahListen() {
     g.count += (s.items || []).length;
   });
 
+  /* الترتيب: عثمان الخميس وبدر المشاري الأول، وبعدهم اللي عندهم صور، واللي بلا صورة آخر الصف */
+  const FIRST = ['khamis', 'badr'];
+  groups.sort((a, b) => {
+    const ia = FIRST.indexOf(a.slug), ib = FIRST.indexOf(b.slug);
+    if (ia >= 0 || ib >= 0) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    return (a.photo ? 0 : 1) - (b.photo ? 0 : 1);
+  });
   const grid = el('div', 'sr-spk-grid');
   groups.forEach((g) => {
     const a = el('a', 'sr-spk');
     a.href = '#/seerah/listen/' + g.slug;
-    const ph = el('span', 'sr-spk-photo' + (g.photo ? '' : ' is-empty'));
     if (g.photo) {
+      const ph = el('span', 'sr-spk-photo');
       const im = el('img');
       im.src = g.photo;
       im.alt = '';
       im.loading = 'lazy';
       ph.appendChild(im);
+      a.appendChild(ph);
+    } else {
+      /* مفيش صورة مؤكدة: الاسم بياخد مكان الصورة من غير مربع فاضي */
+      a.classList.add('sr-spk-nophoto');
     }
     const box = el('span', 'sr-spk-body');
     box.appendChild(el('span', 'sr-spk-name', g.speaker));
     box.appendChild(el('span', 'sr-spk-n', toAr(g.count) + ' حلقة'));
-    a.append(ph, box);
+    a.appendChild(box);
     grid.appendChild(a);
   });
   page.appendChild(grid);

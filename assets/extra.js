@@ -81,7 +81,21 @@ function ornGrid(items) {
 
 /* الاسم على مقاس التاب بالظبط: نصغّر الخط لحد ما يدخل كله من غير أي قص */
 function fitOrnNames(grid) {
+  const en = !!(window.LANG && window.LANG.isEn && window.LANG.isEn());
   grid.querySelectorAll('.orn-card-name').forEach((n) => {
+    if (en) {
+      /* الإنجليزي أطول: بنسمح بسطرين وبنوقف عند ٩px عشان يفضل مقروء */
+      n.style.setProperty('white-space', 'normal', 'important');
+      n.style.setProperty('line-height', '1.15', 'important');
+      n.style.setProperty('font-size', '10px', 'important');
+      let g = 0;
+      while (g++ < 24 && (n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1)) {
+        const cur = parseFloat(n.style.fontSize) || 10;
+        if (cur <= 9) break;
+        n.style.setProperty('font-size', (cur - 0.3) + 'px', 'important');
+      }
+      return;
+    }
     let size = 11;
     n.style.setProperty('font-size', size + 'px', 'important');
     let guard = 0;
@@ -129,6 +143,20 @@ function nasheedHomeCard() {
   return wrap;
 }
 
+/* رسمة باب المسجد: نسخة فاتحة للوضع النهاري ونسخة غامقة لليلي */
+const ARCH_DARK = 'assets/banners/subj-prayer.svg';
+const ARCH_LIGHT = 'assets/banners/subj-prayer-light.svg';
+function archSrc() {
+  return document.documentElement.getAttribute('data-theme') === 'light' ? ARCH_LIGHT : ARCH_DARK;
+}
+function paintThemeArt() {
+  const want = archSrc();
+  document.querySelectorAll('img.pray-arch').forEach((im) => {
+    if (im.getAttribute('src') !== want) im.setAttribute('src', want);
+  });
+}
+window.paintThemeArt = paintThemeArt;
+
 /* كارت الصلاة في الرئيسية: المواقيت فوق جواه، ورسمة باب المسجد تحتها أصغر */
 function prayerBigCard() {
   const card = el('div', 'big-card big-big pray-card');
@@ -139,7 +167,7 @@ function prayerBigCard() {
   a.href = '#/prayer';
   const img = document.createElement('img');
   img.className = 'big-img pray-arch';
-  img.src = 'assets/banners/subj-prayer.svg';
+  img.src = archSrc();
   img.alt = '';
   img.loading = 'lazy';
   img.decoding = 'async';
@@ -173,6 +201,8 @@ function renderHome() {
   const tail = [
     { href: '#/seerah', key: 'seerah', title: 'السيرة النبوية', sub: 'قراءة · استماع' },
     { href: '#/anbiya', key: 'anbiya', title: 'قصص الأنبياء', sub: '١٩ قصة · صوت وPDF' },
+    { href: '#/tasbih', key: 'tasbih', title: 'المسبحة', sub: 'عدّاد تسبيح بالخرز' },
+    { href: '#/qibla', key: 'qibla', title: 'القبلة', sub: 'اتجاه القبلة · المسافة لمكة' },
   ];
 
   const ov = (window.SITE_CONTENT && SITE_CONTENT.subjects) || {};
@@ -191,19 +221,75 @@ function renderHome() {
     subjects.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   }
 
+  /* بوصلة الواجهة: السهم بيلف مع حركة الموبايل، ولما تدوس عليها بتطلب الإذن وتفتح الصفحة */
+  function qbTileBearing() {
+    try {
+      const l = JSON.parse(localStorage.getItem('quran.loc.v1') || 'null');
+      if (!l || !isFinite(l.lat) || !isFinite(l.lon)) return null;
+      const K = { lat: 21.422487, lon: 39.826206 };
+      const toRad = (d) => d * Math.PI / 180;
+      const dLon = toRad(K.lon - l.lon);
+      const y = Math.sin(dLon) * Math.cos(toRad(K.lat));
+      const x = Math.cos(toRad(l.lat)) * Math.sin(toRad(K.lat)) - Math.sin(toRad(l.lat)) * Math.cos(toRad(K.lat)) * Math.cos(dLon);
+      return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+    } catch (e) { return null; }
+  }
+
+  function wireQiblaTile(holder) {
+    const svg = holder.firstChild;
+    const bearing = qbTileBearing();
+    if (!svg || !svg.__needle || bearing == null) return;
+    let un = null;
+    let wasIn = false;
+    un = window.Qibla.sub((st) => {
+      if (document.body.contains(holder)) wasIn = true;
+      else if (wasIn) { if (un) un(); return; }
+      const a = st.heading == null ? bearing : (bearing - st.heading + 360) % 360;
+      svg.__needle.setAttribute('transform', 'rotate(' + a.toFixed(1) + ' 320 100)');
+    });
+    /* كارت الرئيسية ما بيطلبش إذن الحركة — الطلب بيحصل جوه صفحة القبلة بس */
+  }
+
   const subjGrid = (list) => {
     const grid = el('div', 'subj-grid');
     list.forEach((it) => {
+      if (it.key === 'tasbih' && typeof misbahaCard === 'function') {
+        /* كارت المسبحة الحي: نفس الخرز اللي بيلف ويعدّ لما تدوس، بس بالحجم الصغير */
+        const box = el('div', 'subj-card subj-tasbih-live');
+        box.appendChild(el('span', 'subj-name subj-name-strip', it.title));
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'misbaha-tap';
+        btn.setAttribute('aria-label', 'عدّ تسبيحة');
+        const dhikr = el('span', 'tasbih-live-dhikr', '');
+        const widget = misbahaCard((txt) => { dhikr.textContent = txt; });
+        btn.appendChild(widget);
+        btn.addEventListener('click', () => widget.countOne());
+        box.appendChild(btn);
+        box.appendChild(dhikr);
+        grid.appendChild(box);
+        return;
+      }
       /* السيرة وقصص الأنبياء بقوا بنفس شكل التابات: رسم خطي والاسم في شريط فوقه */
-      const isArt = it.key === 'seerah' || it.key === 'anbiya';
+      const isArt = it.key === 'seerah' || it.key === 'anbiya' || it.key === 'qibla' || it.key === 'tafsir' || it.key === 'tasbih';
       const a = el('a', 'subj-card subj-' + it.key + (isArt ? ' subj-photo subj-art' : ''));
       a.href = it.href;
-      const img = document.createElement('img');
-      img.className = 'subj-img';
-      img.src = 'assets/banners/' + (isArt ? 'orn-' : 'subj-') + it.key + (isArt ? '.svg' : '.svg');
-      img.alt = '';
-      img.loading = 'lazy';
-      img.decoding = 'async';
+      let img;
+      const liveQibla = it.key === 'qibla' && window.Qibla && window.Qibla.buildTile;
+      if (liveQibla) {
+        /* كارت البوصلة بيتحرك مع الموبايل: بنر SVG مرسوم هنا بدل الصورة الثابتة */
+        img = el('span', 'subj-img qb-tile-img');
+        img.appendChild(window.Qibla.buildTile());
+        wireQiblaTile(img);
+      } else {
+        img = document.createElement('img');
+        img.className = 'subj-img';
+        const art = it.key === 'tasbih' ? 'orn-misbaha' : (isArt ? 'orn-' + it.key : 'subj-' + it.key);
+        img.src = 'assets/banners/' + art + '.svg';
+        img.alt = '';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+      }
       const name = el('span', 'subj-name', it.title);
       const body = el('span', 'subj-body');
       body.append(el('span', 'subj-sub', it.sub));
@@ -216,7 +302,7 @@ function renderHome() {
   page.appendChild(subjGrid(subjects));
 
   /* المسبحة بعد الستة، بنفس مقاس كارت الصلاة */
-  page.appendChild(bigSubjectCard('#/tasbih', 'tasbih', 'المسبحة', 'عدّاد تسبيح بالخرز'));
+  page.appendChild(bigSubjectCard('#/tafsir', 'tafsir', 'تفسير', 'تفسير القرآن صوتًا'));
 
   /* السيرة النبوية وقصص الأنبياء على طول تحت المسبحة */
   page.appendChild(subjGrid(tail));
@@ -224,9 +310,9 @@ function renderHome() {
   page.appendChild(ornGrid([
     { href: '#/quran/read', label: 'فهرس السور', icon: 'quran', img: 'assets/banners/orn-quran.svg' },
     { href: '#/search', label: 'بحث في القرآن', icon: 'tafsir', img: 'assets/banners/orn-tafsir.svg' },
-    { href: '#/imsakiya', label: 'امساكية رمضان', icon: 'tasbih', img: 'assets/banners/orn-tasbih.svg', inBanner: true },
-    { href: '#/lessons', label: 'دروس وجلسات', icon: 'lessons', img: 'assets/banners/orn-lessons.svg' },
-    { href: '#/nasheed', label: 'أناشيد وتواشيح', icon: 'listen', img: 'assets/banners/orn-listen.svg' }
+    { href: '#/imsakiya', label: 'امساكية رمضان', icon: 'tasbih', img: 'assets/banners/orn-tasbih.svg' },
+    { href: '#/lessons', label: 'خطب ودروس', icon: 'lessons', img: 'assets/banners/orn-lessons.svg' },
+    { href: '#/nasheed', label: 'أناشيد وابتهالات', icon: 'listen', img: 'assets/banners/orn-listen.svg' }
   ]));
 
   app.replaceChildren(page);
@@ -494,7 +580,7 @@ function renderTafsirUnavailable() {
   window.scrollTo({ top: 0 });
 }
 
-/* ---------- دروس وجلسات (كارت لكل شيخ) ---------- */
+/* ---------- خطب ودروس (كارت لكل شيخ) ---------- */
 
 let lessonsCache = null; /* البيانات الخام زي ما هي — التعديلات بتتطبق عند كل رسم */
 
@@ -521,7 +607,9 @@ function sheikhCard(sh, i) {
   band.appendChild(el('span', 'sh-name', sh.name));
   const body = el('div', 'sh-card-body');
   const n = (sh.lessons || []).length;
-  body.appendChild(el('span', 'sh-card-sub', n ? toAr(n) + ' ' + (sh.unit || 'درس') : 'مفيش متاح'));
+  if (sh.id !== 'shaarawy') {
+    body.appendChild(el('span', 'sh-card-sub', n ? toAr(n) + ' ' + (sh.unit || 'درس') : 'مفيش متاح'));
+  }
   const acts = el('div', 'sh-card-actions');
   const go = el('span', 'btn gold sh-card-go', null);
   go.innerHTML = ICON.list + '<span>' + (sh.cta || 'الدروس') + '</span>';
@@ -534,12 +622,16 @@ function sheikhCard(sh, i) {
 
 async function renderLessons() {
   view = { type: 'lessons' };
-  document.title = 'دروس وجلسات — مشكاة';
+  document.title = 'خطب ودروس — مشكاة';
   const page = el('div', 'page');
-  page.appendChild(sectionHead('دروس وجلسات', 'دروس ومقتطفات ومواعظ — تعلم', '#/'));
+  page.appendChild(sectionHead('خطب ودروس', 'دروس ومقتطفات ومواعظ — تعلم', '#/'));
   const data = await getLessons();
   if (view.type !== 'lessons') return;
-  const list = (data && data.sheikhs) || [];
+  const PRIORITY = ['shaarawy', 'othman', 'samir'];
+  const list = ((data && data.sheikhs) || []).slice().sort((a, b) => {
+    const ia = PRIORITY.indexOf(a.id), ib = PRIORITY.indexOf(b.id);
+    return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+  });
   if (!list.length) {
     page.appendChild(el('p', 'sr-note', 'مفيش دروس متاحة دلوقتي.'));
     app.replaceChildren(page);
@@ -558,11 +650,19 @@ async function renderSheikh(id) {
   if (view.type !== 'sheikh' || view.id !== id) return;
   const sh = ((data && data.sheikhs) || []).filter((x) => x.id === id)[0];
   if (!sh) { location.hash = '#/lessons'; return; }
-  document.title = sh.name + ' — دروس وجلسات — مشكاة';
+  document.title = sh.name + ' — خطب ودروس — مشكاة';
   const page = el('div', 'page');
   const n = (sh.lessons || []).length;
-  page.appendChild(sectionHead(sh.name, n ? toAr(n) + ' ' + (sh.unit || 'درس') : 'مفيش متاح', '#/lessons'));
+  const subLine = sh.id === 'shaarawy' ? '' : (n ? toAr(n) + ' ' + (sh.unit || 'درس') : 'مفيش متاح');
+  page.appendChild(sectionHead(sh.name, subLine, '#/lessons'));
   if (sh.note) page.appendChild(el('p', 'sh-page-note', sh.note));
+
+  if (sh.id === 'shaarawy') {
+    await renderShaarawyPage(sh, page);
+    app.replaceChildren(page);
+    window.scrollTo({ top: 0 });
+    return;
+  }
 
   const rows = el('div', 'ls-list');
   (sh.lessons || []).forEach((ls) => {
@@ -654,9 +754,9 @@ function munshidCard(sh, i) {
 
 async function renderNasheed() {
   view = { type: 'nasheed' };
-  document.title = 'أناشيد وتواشيح — مشكاة';
+  document.title = 'أناشيد وابتهالات — مشكاة';
   const page = el('div', 'page');
-  page.appendChild(sectionHead('أناشيد وتواشيح', '', '#/'));
+  page.appendChild(sectionHead('أناشيد وابتهالات', '', '#/'));
   const data = await getNasheed();
   if (view.type !== 'nasheed') return;
   const list = ((data && data.munshids) || []).filter((m) => (m.tracks || []).length);
@@ -678,7 +778,7 @@ async function renderMunshid(id) {
   if (view.type !== 'munshid' || view.id !== id) return;
   const m = ((data && data.munshids) || []).filter((x) => x.id === id)[0];
   if (!m) { location.hash = '#/nasheed'; return; }
-  document.title = m.name + ' — أناشيد وتواشيح — مشكاة';
+  document.title = m.name + ' — أناشيد وابتهالات — مشكاة';
   const page = el('div', 'page');
   const n = (m.tracks || []).length;
   const unit2 = m.kind === 'tawasheeh' ? 'تسجيل' : 'نشيد';
@@ -805,7 +905,7 @@ function renderReciters() {
   view = { type: 'reciters' };
   document.title = 'القرآن بالصوت — مشكاة';
   const page = el('div', 'page');
-  page.appendChild(sectionHead('القرآن الكريم بالصوت', 'كل قارئ في كارت — استماع على طول', '#/'));
+  page.appendChild(sectionHead('القرآن الكريم بالصوت', 'اختار القارئ واستمع على طول', '#/'));
 
   const pos = store.get('quran.pos', null);
   let cur = meta.reciters.filter((x) => x.id === store.get('quran.reciter', null))[0] || meta.reciters[0];
@@ -2144,11 +2244,302 @@ window.surahSavedCard = function (name) {
   try { box.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* ignore */ }
 };
 
+/* ---------- تفسير الشعراوي ---------- */
+let shCache = null;
+async function shData() {
+  if (shCache) return shCache;
+  try { shCache = await getJSON('data/shaarawy.json'); } catch (e) { shCache = { tafsir: [], khawatir: [], anbiya: [] }; }
+  return shCache;
+}
+
+/* قسم التفسير: بيانات التفسير لوحدها (من غير أي دروس) */
+let shTafsirCache = null;
+async function shTafsirData() {
+  if (shTafsirCache) return shTafsirCache;
+  try { shTafsirCache = await getJSON('data/shaarawy-tafsir.json'); } catch (e) { shTafsirCache = { surahs: [] }; }
+  return shTafsirCache;
+}
+
+function shLessonRow(t, d, u) {
+  const row = el('button', 'ls-row');
+  row.type = 'button';
+  const ic = el('span', 'ls-play');
+  ic.innerHTML = ICON.play;
+  const txt = el('span', 'ls-txt');
+  txt.appendChild(el('span', 'ls-t', t));
+  if (d) txt.appendChild(el('span', 'ls-d', d));
+  row.append(ic, txt);
+  row.addEventListener('click', () => {
+    if (typeof playGeneric === 'function') playGeneric(t, 'الشيخ محمد متولي الشعراوي', u, ic);
+  });
+  return row;
+}
+
+/* فهرس سور التفسير: السور ورا بعضها، وجنب كل سورة زرار تشغيل مباشر */
+function shSuraGrid(list, base, filesOf, sub) {
+  const grid = el('div', 'sh-sura-grid');
+  list.forEach((s) => {
+    const row = el('div', 'sh-sura-row');
+    const urls = filesOf ? filesOf(s) : null;
+    if (urls && urls.length) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'sh-sura-play';
+      b.setAttribute('aria-label', 'تشغيل تفسير سورة ' + s.name);
+      b.innerHTML = ICON.play;
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (typeof window.playGenericList === 'function') {
+          window.playGenericList('تفسير سورة ' + s.name, sub || '', urls, b);
+        }
+      });
+      row.appendChild(b);
+    }
+    const a = el('a', 'sh-sura');
+    a.href = (base || '#/tafsir/shaarawy/') + s.n;
+    a.appendChild(el('span', 'sh-sura-n', toAr(s.n)));
+    a.appendChild(el('span', 'sh-sura-name', s.name));
+    row.appendChild(a);
+    grid.appendChild(row);
+  });
+  return grid;
+}
+
+const ARCHIVE = (f) => 'https://archive.org/download/' + f.i + '/' + encodeURIComponent(f.f);
+const FILES_OF = (s) => (s.files || []).map(ARCHIVE);
+
+/* ترتيب قصص الأنبياء بترتيب الأنبياء المعروف */
+const NABI_ORDER = ['ادم', 'إدريس', 'ادريس', 'نوح', 'هود', 'صالح', 'ابراهيم', 'إبراهيم', 'لوط', 'اسماعيل', 'إسماعيل',
+  'اسحاق', 'إسحاق', 'يعقوب', 'يوسف', 'ايوب', 'أيوب', 'شعيب', 'موسى', 'هارون', 'داود', 'داوود', 'سليمان', 'يونس',
+  'زكريا', 'يحيى', 'عيسى', 'محمد'];
+function nabiRank(t) {
+  for (let i = 0; i < NABI_ORDER.length; i++) { if (t.indexOf(NABI_ORDER[i]) >= 0) return i; }
+  return 999;
+}
+
+async function renderShaarawyPage(sh, page) {
+  const d = await shData();
+  const tabs = el('div', 'sh-tabs');
+  const body = el('div', 'sh-tab-body');
+  const defs = [
+    { k: 'anbiya', label: 'قصص الأنبياء', art: 'orn-anbiya', name: 'قصص الأنبياء' },
+    { k: 'khawatir', label: 'خواطر إيمانية', art: 'orn-lessons', name: 'خواطر إيمانية' },
+  ];
+  let cur = 'anbiya';
+  const paint = () => {
+    body.replaceChildren();
+    const def = defs.filter((x) => x.k === cur)[0];
+    const banner = el('div', 'sh-tab-banner');
+    banner.appendChild(el('span', 'sh-tab-banner-name', def.name));
+    const im = document.createElement('img');
+    im.className = 'sh-tab-banner-img';
+    im.src = 'assets/banners/' + def.art + '.svg';
+    im.alt = '';
+    im.loading = 'lazy';
+    banner.appendChild(im);
+    body.appendChild(banner);
+    {
+      const list = el('div', 'ls-list');
+      let items = (cur === 'anbiya' ? d.anbiya : d.khawatir) || [];
+      if (cur === 'anbiya') {
+        items = items.slice().sort((a, b) => {
+          const ra = nabiRank(a.t), rb = nabiRank(b.t);
+          return ra !== rb ? ra - rb : a.t.localeCompare(b.t, 'ar');
+        });
+      }
+      items.forEach((x) => list.appendChild(shLessonRow(x.t, x.d, x.u)));
+      body.appendChild(list);
+    }
+    tabs.querySelectorAll('.sh-tab').forEach((b) => b.classList.toggle('is-on', b.dataset.k === cur));
+  };
+  defs.forEach((t) => {
+    const b = el('button', 'sh-tab', t.label);
+    b.type = 'button';
+    b.dataset.k = t.k;
+    b.addEventListener('click', () => { cur = t.k; paint(); });
+    tabs.appendChild(b);
+  });
+  page.appendChild(tabs);
+  page.appendChild(body);
+  paint();
+}
+
+async function renderTafsirHub() {
+  view = { type: 'tafsir' };
+  document.title = 'تفسير — مشكاة';
+  const page = el('div', 'page');
+  page.appendChild(sectionHead('تفسير', 'تفسير القرآن الكريم صوتًا', '#/'));
+  const grid = el('div', 'sh-grid');
+  const mk = (name, imgSrc, sub, href, hue) => {
+    const card = el('button', 'sh-card sr-hue-' + hue);
+    card.type = 'button';
+    const band = el('div', 'sh-banner');
+    band.appendChild(el('span', 'sh-wm', 'مشكاة'));
+    const im = document.createElement('img');
+    im.className = 'sh-photo';
+    im.src = imgSrc;
+    im.alt = '';
+    im.loading = 'lazy';
+    band.appendChild(im);
+    band.appendChild(el('span', 'sh-name', name));
+    const body = el('div', 'sh-card-body');
+    body.appendChild(el('span', 'sh-card-sub', sub));
+    const acts = el('div', 'sh-card-actions');
+    const go = el('span', 'btn gold sh-card-go', null);
+    go.innerHTML = ICON.list + '<span>فهرس السور</span>';
+    acts.appendChild(go);
+    body.appendChild(acts);
+    card.append(band, body);
+    card.addEventListener('click', () => { location.hash = href; });
+    return card;
+  };
+  grid.appendChild(mk('الشيخ محمد متولي الشعراوي', 'assets/portraits/shaarawy.jpg', 'تفسير القرآن الكريم', '#/tafsir/shaarawy', 0));
+  grid.appendChild(mk('الشيخ محمد بن صالح العثيمين', 'assets/banners/orn-tafsir.svg', 'تفسير القرآن الكريم', '#/tafsir/uthaymeen', 1));
+  grid.appendChild(mk('د. محمد بن عبد العزيز الخضيري', 'assets/banners/orn-tafsir.svg', 'تفسير قصار السور', '#/tafsir/khudairi', 2));
+  page.appendChild(grid);
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
+}
+
+async function uthData() {
+  if (window.__uth) return window.__uth;
+  try { window.__uth = await getJSON('data/ibn-uthaymeen.json'); } catch (e) { window.__uth = { surahs: [] }; }
+  return window.__uth;
+}
+
+async function renderUthaymeenIndex() {
+  view = { type: 'tafsir' };
+  document.title = 'تفسير ابن عثيمين — مشكاة';
+  const page = el('div', 'page');
+  page.appendChild(sectionHead('الشيخ محمد بن صالح العثيمين', 'تفسير القرآن الكريم', '#/tafsir'));
+  const d = await uthData();
+  page.appendChild(shSuraGrid(d.surahs || [], '#/tafsir/uthaymeen/', FILES_OF, 'الشيخ محمد بن صالح العثيمين'));
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
+}
+
+async function renderUthaymeenSura(n) {
+  view = { type: 'tafsir' };
+  const d = await uthData();
+  const s = (d.surahs || []).filter((x) => x.n === n)[0];
+  if (!s) { location.hash = '#/tafsir/uthaymeen'; return; }
+  document.title = 'تفسير سورة ' + s.name + ' — ابن عثيمين — مشكاة';
+  const page = el('div', 'page');
+  page.appendChild(sectionHead('تفسير سورة ' + s.name, 'الشيخ محمد بن صالح العثيمين', '#/tafsir/uthaymeen'));
+  const rows = el('div', 'ls-list');
+  s.files.forEach((f, i) => {
+    const mm = Math.round((f.d || 0) / 60);
+    const label = 'المقطع ' + toAr(i + 1);
+    const row = shLessonRow(label, toAr(mm) + ' دقيقة', 'https://archive.org/download/' + f.i + '/' + encodeURIComponent(f.f));
+    rows.appendChild(row);
+  });
+  page.appendChild(rows);
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
+}
+
+let khCache = null;
+async function khData() {
+  if (khCache) return khCache;
+  try { khCache = await getJSON('data/khudairi.json'); } catch (e) { khCache = { surahs: [] }; }
+  return khCache;
+}
+
+async function renderKhudairiIndex() {
+  view = { type: 'tafsir' };
+  document.title = 'تفسير الخضيري — مشكاة';
+  const page = el('div', 'page');
+  page.appendChild(sectionHead('د. محمد بن عبد العزيز الخضيري', 'تفسير قصار السور', '#/tafsir'));
+  const d = await khData();
+  page.appendChild(shSuraGrid(d.surahs || [], '#/tafsir/khudairi/', (s) => (s.i && s.f ? [ARCHIVE(s)] : []), 'د. محمد بن عبد العزيز الخضيري'));
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
+}
+
+async function renderKhudairiSura(n) {
+  view = { type: 'tafsir' };
+  const d = await khData();
+  const s = (d.surahs || []).filter((x) => x.n === n)[0];
+  if (!s) { location.hash = '#/tafsir/khudairi'; return; }
+  document.title = 'تفسير سورة ' + s.name + ' — الخضيري — مشكاة';
+  const page = el('div', 'page');
+  page.appendChild(sectionHead('تفسير سورة ' + s.name, 'د. محمد بن عبد العزيز الخضيري', '#/tafsir/khudairi'));
+  const rows = el('div', 'ls-list');
+  const mm = Math.max(1, Math.round((s.d || 0) / 60));
+  const url = 'https://archive.org/download/' + s.i + '/' + encodeURIComponent(s.f);
+  rows.appendChild(shLessonRow('تفسير سورة ' + s.name, toAr(mm) + ' دقيقة', url));
+  page.appendChild(rows);
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
+}
+
+async function renderJazairi() {
+  view = { type: 'tafsir' };
+  document.title = 'تفسير الجزائري — مشكاة';
+  const page = el('div', 'page');
+  page.appendChild(sectionHead('الشيخ أبو بكر الجزائري', 'شرح أيسر التفاسير', '#/tafsir'));
+  let d;
+  try { d = await getJSON('data/jazairi.json'); } catch (e) { d = { lessons: [] }; }
+  const rows = el('div', 'ls-list');
+  (d.lessons || []).forEach((x) => rows.appendChild(shLessonRow(x.t, x.d, x.u)));
+  page.appendChild(rows);
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
+}
+
+async function renderShaarawyTafsir() {
+  view = { type: 'sheikh', id: 'shaarawy' };
+  document.title = 'تفسير القرآن — الشعراوي — مشكاة';
+  const page = el('div', 'page');
+  page.appendChild(sectionHead('تفسير القرآن الكريم', 'الشيخ محمد متولي الشعراوي', '#/tafsir'));
+  const d = await shTafsirData();
+  if (view.type !== 'sheikh') return;
+  page.appendChild(shSuraGrid(d.surahs || [], '#/tafsir/shaarawy/', FILES_OF, 'الشيخ محمد متولي الشعراوي'));
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
+}
+
+async function renderShaarawySura(n) {
+  view = { type: 'sheikh', id: 'shaarawy' };
+  const d = await shTafsirData();
+  const s = (d.surahs || []).filter((x) => x.n === n)[0];
+  if (!s) { location.hash = '#/tafsir/shaarawy'; return; }
+  document.title = 'تفسير سورة ' + s.name + ' — الشعراوي — مشكاة';
+  const page = el('div', 'page');
+  page.appendChild(sectionHead('تفسير سورة ' + s.name, 'الشيخ محمد متولي الشعراوي', '#/tafsir/shaarawy'));
+  const rows = el('div', 'ls-list');
+  s.files.forEach((f, i) => {
+    const row = el('button', 'ls-row');
+    row.type = 'button';
+    const ic = el('span', 'ls-play');
+    ic.innerHTML = ICON.play;
+    const txt = el('span', 'ls-txt');
+    const label = f.part ? ('المقطع ' + toAr(f.part)) : ('الآيات ' + toAr(f.a) + '–' + toAr(f.b));
+    txt.appendChild(el('span', 'ls-t', label));
+    const mm = Math.round((f.d || 0) / 60);
+    txt.appendChild(el('span', 'ls-d', toAr(mm) + ' دقيقة'));
+    row.append(ic, txt);
+    const url = 'https://archive.org/download/' + f.i + '/' + encodeURIComponent(f.f);
+    row.addEventListener('click', () => {
+      if (typeof playGeneric === 'function') playGeneric('تفسير سورة ' + s.name + ' — ' + label, 'الشيخ محمد متولي الشعراوي', url, ic);
+    });
+    rows.appendChild(row);
+  });
+  page.appendChild(rows);
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
+}
+
 function routeExtra(path, params) {
   if (!path.startsWith('/downloads')) document.body.classList.remove('is-downloads');
   const mh = document.getElementById('masthead');
   if (mh) mh.hidden = path !== '/';
   document.body.classList.toggle('is-home', path === '/');
+  /* صفحات الأيقونات القصيرة: علامة مائية كبيرة باللوجو */
+  const HUB_MARKS = { '/quran': 1, '/hadith': 1, '/duas': 1 };
+  const wasHub = document.body.classList.contains('is-hub');
+  document.body.classList.toggle('is-hub', !!HUB_MARKS[path]);
+  if (wasHub !== document.body.classList.contains('is-hub') && typeof paintWatermarkWords === 'function') paintWatermarkWords();
 
   if (path === '/') { renderHome(); return true; }
   if (path === '/quran') { renderQuranHub(); return true; }
@@ -2167,7 +2558,19 @@ function routeExtra(path, params) {
   if (path === '/nasheed') { renderNasheed(); return true; }
   let ns = path.match(/^\/nasheed\/([a-z0-9-]+)$/);
   if (ns) { renderMunshid(ns[1]); return true; }
+  if (path === '/tafsir') { renderTafsirHub(); return true; }
+  if (path === '/tafsir/shaarawy') { renderShaarawyTafsir(); return true; }
+  if (path === '/tafsir/khudairi') { renderKhudairiIndex(); return true; }
+  let khd = path.match(/^\/tafsir\/khudairi\/(\d{1,3})$/);
+  if (khd) { renderKhudairiSura(parseInt(khd[1], 10)); return true; }
+  if (path === '/tafsir/uthaymeen') { renderUthaymeenIndex(); return true; }
+  let uth = path.match(/^\/tafsir\/uthaymeen\/(\d{1,3})$/);
+  if (uth) { renderUthaymeenSura(parseInt(uth[1], 10)); return true; }
+  let sht = path.match(/^\/tafsir\/shaarawy\/(\d{1,3})$/);
+  if (sht) { renderShaarawySura(parseInt(sht[1], 10)); return true; }
   let lsn = path.match(/^\/lessons\/([a-z0-9-]+)$/);
+  if (lsn) { renderSheikh(lsn[1]); return true; }
+  lsn = path.match(/^\/lessons\/([a-z0-9-]+)\//);
   if (lsn) { renderSheikh(lsn[1]); return true; }
   const pv = path.match(/^\/pdf\/view\/([a-z0-9-]+)$/);
   if (pv) { renderPdfViewer(pv[1]); return true; }
@@ -2778,19 +3181,16 @@ function bigSubjectCard(href, key, title, sub) {
     const wrap2 = el('div', 'big-cards');
     wrap2.appendChild(box);
     return wrap2;
-  } else {
-    const img = document.createElement('img');
-    img.className = 'big-img';
-    img.src = 'assets/banners/subj-' + key + '.svg';
-    img.alt = '';
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    a.appendChild(img);
   }
-  const txt = el('span', 'big-txt');
-  txt.appendChild(el('span', 'big-name', title));
-  txt.appendChild(el('span', 'big-sub', sub));
-  a.appendChild(txt);
+  /* الاسم فوق الكارت زي السيرة والأنبياء، والرسم تحته */
+  a.appendChild(el('span', 'big-name big-name-top', title));
+  const img = document.createElement('img');
+  img.className = 'big-img';
+  img.src = 'assets/banners/' + (key === 'tafsir' ? 'orn-tafsir' : 'subj-' + key) + '.svg';
+  img.alt = '';
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  a.appendChild(img);
   const wrap = el('div', 'big-cards');
   wrap.appendChild(a);
   return wrap;
@@ -2840,17 +3240,7 @@ document.addEventListener('click', (e) => {
   if (b) { e.preventDefault(); appQrSheet(); }
 });
 
-/* الأيقونة بتظهر في سطر العلامة على الرئيسية، وبتختفي في الصفحات التانية */
-(function syncAppBtn() {
-  const btn = document.getElementById('app-qr-btn');
-  const mh = document.getElementById('masthead');
-  if (!btn || !mh) return;
-  /* بره الشريط العلوي: عنده backdrop-filter بيمنع position:fixed من الثبات على الشاشة */
-  if (btn.parentElement !== document.body) document.body.appendChild(btn);
-  const sync = () => btn.classList.toggle('in-bar', mh.hasAttribute('hidden'));
-  new MutationObserver(sync).observe(mh, { attributes: true, attributeFilter: ['hidden'] });
-  sync();
-})();
+/* زرار التطبيق ثابت في الهيدر — مفيش نقل ولا إخفاء */
 
 /* ---------- شريط التنقل السفلي العائم ---------- */
 (function bottomNav() {
@@ -2868,6 +3258,7 @@ document.addEventListener('click', (e) => {
     khatma: '<path d="M7 4h9l3 3v13H7z"/><path d="M10 10h6M10 14h6M10 18h4"/>',
     sunan: '<path d="M5 19h14"/><path d="M7 19V9.5L12 5l5 4.5V19"/><path d="M10 19v-4.5h4V19"/>',
     lessons: '<path d="M4 7l8-3 8 3-8 3-8-3Z"/><path d="M4 12l8 3 8-3"/><path d="M4 17l8 3 8-3"/>',
+    qibla: '<circle cx="12" cy="12" r="8.2"/><path d="m15.4 8.6-2.1 4.7-4.7 2.1 2.1-4.7 4.7-2.1Z"/>',
     listen: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><path d="M4 14h3v6H5.6a1.6 1.6 0 0 1-1.6-1.6V14Z"/><path d="M20 14h-3v6h1.4a1.6 1.6 0 0 0 1.6-1.6V14Z"/>'
   };
   const svg = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (I[k] || I.book) + '</svg>';
@@ -2890,8 +3281,10 @@ document.addEventListener('click', (e) => {
     { href: '#/prayer/sunan',  label: 'السنن',         icon: 'sunan', key: 'sunan' },
     { href: '#/seerah',     label: 'السيرة النبوية',   icon: 'star', key: 'seerah' },
     { href: '#/anbiya',     label: 'قصص الأنبياء',     icon: 'book', key: 'anbiya' },
-    { href: '#/lessons',    label: 'دروس وجلسات',     icon: 'lessons', key: 'lessons' },
-    { href: '#/nasheed',    label: 'أناشيد وتواشيح', icon: 'listen', key: 'nasheed' },
+    { href: '#/qibla',      label: 'القبلة',            icon: 'qibla', key: 'qibla' },
+    { href: '#/tafsir',     label: 'تفسير',             icon: 'tafsir', key: 'tafsir' },
+    { href: '#/lessons',    label: 'خطب ودروس',     icon: 'lessons', key: 'lessons' },
+    { href: '#/nasheed',    label: 'أناشيد وابتهالات', icon: 'listen', key: 'nasheed' },
     { href: '#/tasbih',     label: 'المسبحة',          icon: 'adhkar', key: 'tasbih' }
   ];
 

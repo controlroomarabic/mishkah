@@ -4,7 +4,7 @@
    النسخة الجديدة بتشتغل على طول (skipWaiting + clients.claim)، والكاش القديم بيتمسح،
    والـHTML والبيانات بيجيبوا من الشبكة الأول. */
 
-const BUILD = '416';
+const BUILD = '522';
 const SHELL = 'quran-shell-v' + BUILD;
 const AUDIO = 'quran-audio-v1';
 const V = '?v=' + BUILD;
@@ -15,6 +15,7 @@ const SHELL_FILES = [
   './assets/app.js' + V,
   './assets/extra.js' + V,
   './assets/seerah.js' + V,
+  './assets/qibla.js' + V,
   './assets/prayer.js' + V,
   './assets/library.js' + V,
   './assets/vendor/adhan.min.js',
