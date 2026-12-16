@@ -413,6 +413,59 @@
   };
   Object.keys(SURAHS).forEach((k) => { if (!EN[k]) EN[k] = SURAHS[k]; });
 
+  /* نصوص الواجهة اللي كانت ناقصة في الوضع الإنجليزي */
+  Object.assign(EN, {
+    'كل القراء': 'All reciters',
+    'للتفسير اضغط على رقم الآية': 'Tap the verse number for tafsir',
+    'أميري قرآن': 'Amiri Quran',
+    'شهرزاد': 'Scheherazade',
+    'نسخ': 'Naskh',
+    'أميري': 'Amiri',
+    'لطيف': 'Lateef',
+    'السورة التالية': 'Next surah',
+    'السورة السابقة': 'Previous surah',
+    'قراءة · استماع': 'Read · Listen',
+    'صباح ومساء': 'Morning & evening',
+    'اتجاه القبلة · المسافة لمكة': 'Qibla direction · distance to Makkah',
+    'مقتطفات إيمانية': 'Faithful clips',
+    'من حصن المسلم — قراءة واستماع وتحميل': 'From Hisn al-Muslim — read, listen, download',
+    'بالصوت': 'Audio',
+    'صوت كل دعاء على جهازك': 'Every dua as audio on your device',
+    'الجزء': 'Juz',
+    'الحزب': 'Hizb',
+    'صفحة': 'Page',
+    'تحميل': 'Download',
+    'استماع': 'Listen',
+    'قراءة': 'Read',
+    'كل القراء — اختيار القارئ والسورة والاستماع': 'All reciters — pick a reciter, a surah and listen',
+    'بحث في القرآن': 'Search the Quran',
+    'فهرس السور': 'Surah index',
+    'خطب ودروس': 'Sermons & lessons',
+    'أناشيد وابتهالات': 'Chants & supplications',
+    'ملفات PDF': 'PDF files',
+    'معاينة جوه الموقع وتحميل لكل ملف لوحده': 'Preview inside the site and download each file',
+    'القرآن الكريم — الجزء ١': 'The Quran — Part 1',
+    'القرآن الكريم — الجزء ٢': 'The Quran — Part 2',
+    'القرآن الكريم — الجزء ٣': 'The Quran — Part 3',
+    'القرآن الكريم — الجزء ٤': 'The Quran — Part 4',
+    'القرآن الكريم — الجزء ٥': 'The Quran — Part 5',
+    'القرآن الكريم — الجزء ٦': 'The Quran — Part 6',
+    'القرآن الكريم — المصحف كاملًا': 'The Quran — complete mushaf',
+    'الفيديوهات والمقاطع': 'Videos & clips',
+    'تفسير القرآن الكريم صوتًا': 'Tafsir — audio',
+    'محتاجين موقعك نحسب اتجاه القبلة.': 'We need your location to work out the qibla direction.',
+    'استماع القصة كاملة': 'Listen to the full story',
+    'الفاتحة إلى الأعراف': 'Al-Fatihah to Al-A‘raf',
+    'الأنفال إلى الإسراء': 'Al-Anfal to Al-Isra',
+    'الكهف إلى الشعراء': 'Al-Kahf to Ash-Shu‘ara',
+    'النمل إلى غافر': 'An-Naml to Ghafir',
+    'فصلت إلى المنافقون': 'Fussilat to Al-Munafiqun',
+    'التغابن إلى الناس': 'At-Taghabun to An-Nas',
+    'من الفاتحة إلى الناس في ملف واحد': 'Al-Fatihah to An-Nas in one file',
+    'النص القرآني من مشروع تنزيل (tanzil.net)، والأحاديث من صحيح البخاري ومسلم.': 'Quran text from the Tanzil project (tanzil.net); hadith from Sahih al-Bukhari and Muslim.'
+  });
+
+
   /* قواعد للنصوص اللي بتتغيّر (أرقام وأسماء) */
   const RULES = [
     [/^بعد (\S+) ساعة و(\S+) دقيقة$/, (m) => 'in ' + n2e(m[1]) + 'h ' + n2e(m[2]) + 'm'],
@@ -464,7 +517,18 @@
     [/^(\S+) دقيقة · (\S+) م\.ب$/, (m) => n2e(m[1]) + ' min · ' + n2e(m[2]).replace('\u066b', '.') + ' MB'],
     [/^(\S+) س (\S+) د · ملف واحد$/, (m) => n2e(m[1]) + 'h ' + n2e(m[2]) + 'm · single file'],
     [/^(\S+) س (\S+) د · (\S+) م\.ب$/, (m) => n2e(m[1]) + 'h ' + n2e(m[2]) + 'm · ' + n2e(m[3]).replace('\u066b', '.') + ' MB'],
-    [/^(\S+) س (\S+) د$/, (m) => n2e(m[1]) + 'h ' + n2e(m[2]) + 'm']
+    [/^(\S+) س (\S+) د$/, (m) => n2e(m[1]) + 'h ' + n2e(m[2]) + 'm'],
+    [/^(\S+) آية$/, (m) => n2e(m[1]) + ' verses'],
+    [/^الجزء (\S+)$/, (m) => 'Juz ' + n2e(m[1])],
+    [/^الحزب (\S+)$/, (m) => 'Hizb ' + n2e(m[1])],
+    [/^صفحة (\S+)$/, (m) => 'Page ' + n2e(m[1])],
+    [/^(\S+) قارئ — قراءة متواصلة$/, (m) => n2e(m[1]) + ' reciters — continuous playback'],
+    [/^(\S+) قارئ$/, (m) => n2e(m[1]) + ' reciters'],
+    [/^(\S+) قارئًا$/, (m) => n2e(m[1]) + ' reciters'],
+    [/^(\S+) جزءًا$/, (m) => n2e(m[1]) + ' juz'],
+    [/^(\S+) حزبًا$/, (m) => n2e(m[1]) + ' hizb'],
+    [/^(\S+) بابًا من الأدعية$/, (m) => n2e(m[1]) + ' chapters of duas'],
+    [/^الجزء (\S+) · الحزب (\S+) · صفحة (\S+)$/, (m) => 'Juz ' + n2e(m[1]) + ' · Hizb ' + n2e(m[2]) + ' · Page ' + n2e(m[3])],
   ];
 
   /* تواريخ السيرة: شهور هجرية وميلادية + هـ/م */
@@ -541,7 +605,7 @@
   function sweep() {
     queued = false;
     const toEn = lang === 'en';
-    walk(document.body, toEn);
+    try { walk(document.body, toEn); } catch (e) { window.__i18nErr = String(e && e.message || e); }
 
     const ti = document.querySelector('title');
     if (ti) {
@@ -587,7 +651,7 @@
     html.setAttribute('data-lang', lang);
     const btn = document.getElementById('lang-toggle');
     if (btn) {
-      btn.textContent = lang === 'en' ? 'AR' : 'EN';
+      btn.textContent = lang === 'en' ? 'ع' : 'EN';
       btn.setAttribute('aria-label', lang === 'en' ? 'التبديل للعربية' : 'Switch to English');
     }
     const tc = document.querySelector('meta[name="theme-color"]');
@@ -607,6 +671,7 @@
   }
 
   window.LANG = {
+    refresh: () => { try { sweep(); } catch (e) { window.__i18nErr = String(e && e.message || e); } },
     get: () => lang,
     isEn: () => lang === 'en',
     set,

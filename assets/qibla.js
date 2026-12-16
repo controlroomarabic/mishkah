@@ -159,35 +159,64 @@
 
   /* ---------- رسم كارت البوصلة العريض (زي بنر الواجهة) ---------- */
   function buildTile() {
+    const NS = 'http://www.w3.org/2000/svg';
+    const K = 1.7;                    /* الخط أتخن شوية زي باقي الرسومات */
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 640 200');
     svg.setAttribute('aria-hidden', 'true');
-    let h = '<defs>'
-      + '<linearGradient id="qbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#152238"/><stop offset="1" stop-color="#0b1220"/></linearGradient>'
-      + '<linearGradient id="qfl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1f6f5c" stop-opacity="0"/><stop offset="1" stop-color="#1f6f5c" stop-opacity=".65"/></linearGradient>'
-      + '<linearGradient id="qfr" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#1f6f5c" stop-opacity="0"/><stop offset="1" stop-color="#1f6f5c" stop-opacity=".65"/></linearGradient>'
+    svg.setAttribute('class', 'qb-3d');
+    const D = '<defs>'
+      + '<linearGradient id="qgold" x1="0.08" y1="0" x2="0.38" y2="1"><stop offset="0" stop-color="#fff3d2"/><stop offset=".34" stop-color="#e6b95f"/><stop offset=".74" stop-color="#bd8a2c"/><stop offset="1" stop-color="#8a5c12"/></linearGradient>'
+      + '<linearGradient id="qgreen" x1="0.08" y1="0" x2="0.38" y2="1"><stop offset="0" stop-color="#8cf3d2"/><stop offset=".42" stop-color="#27977f"/><stop offset="1" stop-color="#0b3b31"/></linearGradient>'
+      + '<linearGradient id="qfl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1f6f5c" stop-opacity="0"/><stop offset="1" stop-color="#1f6f5c" stop-opacity=".7"/></linearGradient>'
+      + '<linearGradient id="qfr" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#1f6f5c" stop-opacity="0"/><stop offset="1" stop-color="#1f6f5c" stop-opacity=".7"/></linearGradient>'
+      + '<filter id="qshadow" x="-25%" y="-25%" width="150%" height="170%">'
+      + '<feDropShadow in="SourceGraphic" dx="0" dy="1.1" stdDeviation="0" flood-color="#301f02" flood-opacity="1" result="s1"/>'
+      + '<feDropShadow in="s1" dx="0" dy="1.1" stdDeviation="0" flood-color="#6b4a0d" flood-opacity="1" result="s2"/>'
+      + '<feDropShadow in="s2" dx="0" dy="1.1" stdDeviation="0" flood-color="#7a5511" flood-opacity="1" result="s3"/>'
+      + '<feDropShadow in="s3" dx="0" dy="1.1" stdDeviation="0" flood-color="#5a3d08" flood-opacity="1" result="s4"/>'
+      + '<feDropShadow in="s4" dx="0" dy="3" stdDeviation="2.5" flood-color="#000000" flood-opacity=".6"/>'
+      + '</filter>'
       + '</defs>';
-    h += '<rect width="640" height="200" fill="url(#qbg)"/>';
-    h += '<g fill="#e6c07a" opacity=".55"><circle cx="60" cy="46" r="1.6"/><circle cx="132" cy="150" r="1.3"/><circle cx="196" cy="36" r="1.2"/>'
-      + '<circle cx="444" cy="34" r="1.2"/><circle cx="508" cy="152" r="1.6"/><circle cx="584" cy="54" r="1.3"/></g>';
-    h += '<g stroke-width="1.6" opacity=".6"><line x1="30" y1="100" x2="205" y2="100" stroke="url(#qfl)"/>'
+
+    /* طبقة اللمعة (فوق) وطبقة الجسم (تحت) بنفس الخطوط */
+    function rings(mode) {
+      const st = mode === 'hi' ? '#fffaea' : 'url(#qgold)';
+      const stg = mode === 'hi' ? '#fffaea' : 'url(#qgreen)';
+      const o = mode === 'hi' ? '.5' : '1';
+      return '<circle r="84" fill="none" stroke="' + st + '" stroke-width="' + (2.4 * K) + '" opacity="' + o + '"/>'
+        + '<circle r="69" fill="none" stroke="' + stg + '" stroke-width="' + (1.8 * K) + '" opacity="' + (mode === 'hi' ? '.4' : '.85') + '"/>'
+        + '<g stroke="' + st + '" stroke-width="' + (1.5 * K) + '" stroke-linecap="round" opacity="' + (mode === 'hi' ? '.35' : '.7') + '">'
+        + '<line x1="0" y1="-84" x2="0" y2="-70"/><line x1="0" y1="84" x2="0" y2="70"/>'
+        + '<line x1="-84" y1="0" x2="-70" y2="0"/><line x1="84" y1="0" x2="70" y2="0"/>'
+        + '<line x1="-59" y1="-59" x2="-49" y2="-49"/><line x1="59" y1="59" x2="49" y2="49"/>'
+        + '<line x1="59" y1="-59" x2="49" y2="-49"/><line x1="-59" y1="59" x2="-49" y2="49"/>'
+        + '</g>';
+    }
+    function needleBody(mode) {
+      const st = mode === 'hi' ? '#fffaea' : 'url(#qgold)';
+      const o = mode === 'hi' ? '.5' : '1';
+      return '<line x1="0" y1="0" x2="0" y2="-54" stroke="' + st + '" stroke-width="' + (3.4 * K) + '" stroke-linecap="round" opacity="' + o + '"/>'
+        + '<line x1="0" y1="0" x2="0" y2="36" stroke="' + (mode === 'hi' ? '#fffaea' : 'url(#qgold)') + '" stroke-width="' + (2.4 * K) + '" stroke-linecap="round" opacity="' + (mode === 'hi' ? '.25' : '.4') + '"/>'
+        + '<rect x="-9" y="-74" width="18" height="18" rx="2.5" fill="' + (mode === 'hi' ? 'none' : 'url(#qgreen)') + '" stroke="' + st + '" stroke-width="' + (1.8 * K) + '" opacity="' + o + '"/>'
+        + '<circle r="6.5" fill="' + (mode === 'hi' ? 'none' : '#0b1220') + '" stroke="' + st + '" stroke-width="' + (2.2 * K) + '" opacity="' + o + '"/>';
+    }
+
+    let h = D;
+    h += '<g fill="#e6c07a" opacity=".5"><circle cx="60" cy="46" r="1.7"/><circle cx="132" cy="150" r="1.4"/><circle cx="196" cy="36" r="1.3"/>'
+      + '<circle cx="444" cy="34" r="1.3"/><circle cx="508" cy="152" r="1.7"/><circle cx="584" cy="54" r="1.4"/></g>';
+    h += '<g stroke-width="1.8" opacity=".55"><line x1="30" y1="100" x2="205" y2="100" stroke="url(#qfl)"/>'
       + '<line x1="435" y1="100" x2="610" y2="100" stroke="url(#qfr)"/></g>';
-    h += '<g transform="translate(320,100)">'
-      + '<circle r="84" fill="none" stroke="#d4a24c" stroke-width="2.4" opacity=".9"/>'
-      + '<circle r="69" fill="none" stroke="#1f6f5c" stroke-width="1.8" opacity=".8"/>'
-      + '<g stroke="#d4a24c" stroke-width="1.5" opacity=".6">'
-      + '<line x1="0" y1="-84" x2="0" y2="-70"/><line x1="0" y1="84" x2="0" y2="70"/>'
-      + '<line x1="-84" y1="0" x2="-70" y2="0"/><line x1="84" y1="0" x2="70" y2="0"/>'
-      + '<line x1="-59" y1="-59" x2="-49" y2="-49"/><line x1="59" y1="59" x2="49" y2="49"/>'
-      + '<line x1="59" y1="-59" x2="49" y2="-49"/><line x1="-59" y1="59" x2="-49" y2="49"/>'
-      + '</g></g>';
+    h += '<g transform="translate(320,100)" filter="url(#qshadow)">'
+      + '<g transform="translate(0,-1.3)">' + rings('hi') + '</g>'
+      + rings('main')
+      + '</g>';
     svg.innerHTML = h;
+
     const needle = document.createElementNS(NS, 'g');
-    needle.innerHTML = '<g transform="translate(320,100)">'
-      + '<line x1="0" y1="0" x2="0" y2="-54" stroke="#e6c07a" stroke-width="3.4" stroke-linecap="round"/>'
-      + '<line x1="0" y1="0" x2="0" y2="36" stroke="#d4a24c" stroke-width="2.4" stroke-linecap="round" opacity=".35"/>'
-      + '<rect x="-9" y="-74" width="18" height="18" rx="2.5" fill="#1f6f5c" stroke="#e6c07a" stroke-width="1.8"/>'
-      + '<circle r="6.5" fill="#0b1220" stroke="#d4a24c" stroke-width="2.2"/>'
+    needle.innerHTML = '<g transform="translate(320,100)" filter="url(#qshadow)">'
+      + '<g transform="translate(0,-1.3)">' + needleBody('hi') + '</g>'
+      + needleBody('main')
       + '</g>';
     svg.appendChild(needle);
     svg.__needle = needle;

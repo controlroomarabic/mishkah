@@ -160,6 +160,15 @@ audio.preload = 'metadata';
 const player = { on: false, n: 0, loading: false, failed: false, saved: false, recName: null, generic: null, btn: null, follow: null };
 let savedObjectUrl = null;
 
+/* تعيين القارئ الحالي من أي صفحة (بتُستخدم من صفحة الاستماع) */
+function setReciter(id) {
+  if (!meta || !meta.reciters.some((r) => r.id === id)) return false;
+  reciterId = id;
+  store.set('quran.reciter', id);
+  return true;
+}
+window.setReciter = setReciter;
+
 function reciter() {
   if (!meta || !meta.reciters) return null;
   return meta.reciters.find((r) => r.id === reciterId) || meta.reciters[0];
@@ -177,6 +186,15 @@ function reciterHas(r, n) {
   const l = reciterSurahs(r);
   return !l || l.indexOf(n) >= 0;
 }
+/* السورة اللي بعد/قبل الحالية عند نفس القارئ (بتراعي القرّاء اللي عندهم سور ناقصة) */
+function surahStep(r, n, dir) {
+  for (let i = n + dir; i >= 1 && i <= 114; i += dir) {
+    if (reciterHas(r, i)) return i;
+  }
+  return 0;
+}
+function nextSurahOf(r, n) { return surahStep(r, n, 1); }
+
 function reciterUrl(r, n) {
   if (r && r.files && r.files[n]) return r.base + r.files[n];
   return r.base + pad3(n) + '.mp3';
@@ -336,6 +354,15 @@ function paintPlayer() {
   const toggle = $('#p-toggle');
   toggle.innerHTML = audio.paused ? ICON.play : ICON.pause;
   toggle.setAttribute('aria-label', audio.paused ? 'تشغيل' : 'إيقاف مؤقت');
+  /* اسم السورة اللي هتشتغل بعد كده + تعطيل الأزرار في الآخر */
+  const nx = nextSurahOf(reciter(), player.n);
+  const lbl = $('#p-next-lbl');
+  if (lbl) lbl.textContent = nx ? 'التالية: ' + meta.surahs[nx - 1].name : 'آخر المصحف';
+  const nxBtn = $('#p-next');
+  if (nxBtn) { nxBtn.disabled = !nx; nxBtn.style.opacity = nx ? '' : '.4'; }
+  const pv = surahStep(reciter(), player.n, -1);
+  const pvBtn = $('#p-prev');
+  if (pvBtn) { pvBtn.disabled = !pv; pvBtn.style.opacity = pv ? '' : '.4'; }
 }
 
 /* السحب على شريط التقدّم: القراءة بتمشي مع الإصبع */
@@ -678,6 +705,12 @@ audio.addEventListener('ended', () => {
     paintPlayer();
     return;
   }
+  /* التشغيل المتواصل: أول ما السورة تخلص، اللي بعدها تشتغل لوحدها بنفس القارئ */
+  if (!player.generic && !player.follow && player.cont !== false) {
+    const rr = reciter();
+    const nx = rr ? nextSurahOf(rr, player.n) : 0;
+    if (nx) { playSurah(nx); return; }
+  }
   if (player.follow && player.generic === null) {
     const f = player.follow;
     const total = meta.surahs[f.n - 1].verses;
@@ -695,6 +728,12 @@ audio.addEventListener('ended', () => {
     }
     player.follow = null;
     markAyah(0);
+    /* خلصنا آخر آية في السورة: نكمّل للسورة اللي بعدها */
+    if (player.cont !== false) {
+      const rr2 = reciter();
+      const nx2 = rr2 ? nextSurahOf(rr2, player.n) : 0;
+      if (nx2) { playSurah(nx2); return; }
+    }
   }
   paintPlayer();
 });
@@ -1016,6 +1055,47 @@ function normalize(text) {
 
 /* ---------- router ---------- */
 
+/* ---------- تنقّل: الرجوع بيرجع للصفحة اللي جيت منها بالظبط ---------- */
+
+/* كل دخول جديد جوه الموقع بياخد رقم في history.state؛ الرجوع بيرجّع رقم أصغر،
+   فالرابط بيعرف هل فيه صفحة سابقة في نفس الموقع ولا لأ. */
+(function initBackDepth() {
+  window.__miDepth = -1;
+  function stamp() {
+    let i;
+    const st = history.state;
+    if (st && typeof st.__mi === 'number') {
+      i = st.__mi;
+    } else {
+      i = (window.__miDepth >= 0 ? window.__miDepth : -1) + 1;
+      try {
+        const next = {};
+        if (st) for (const k in st) next[k] = st[k];
+        next.__mi = i;
+        history.replaceState(next, '');
+      } catch (e) { /* بعض المتصفحات بتمنع replaceState — بنكمل بالحساب الداخلي */ }
+    }
+    window.__miDepth = i;
+  }
+  window.__miStamp = stamp;
+  window.addEventListener('hashchange', stamp);
+  window.addEventListener('popstate', function () { setTimeout(stamp, 0); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', stamp);
+  else stamp();
+})();
+
+/* رابط «رجوع»: بيرجع للصفحة السابقة في نفس الموقع، ولو مفيش سابقة بيروح على البديل */
+function backTo(fallback, label) {
+  const href = (fallback && String(fallback).charAt(0) === '#') ? fallback : '#/';
+  const a = el('a', 'back-link', label || (href === '#/' ? '→ الرئيسية' : '→ رجوع'));
+  a.href = href;
+  a.addEventListener('click', function (e) {
+    if (window.__miDepth > 0) { e.preventDefault(); history.back(); }
+  });
+  return a;
+}
+window.backTo = backTo;
+
 function parseHash() {
   const raw = location.hash.replace(/^#/, '') || '/';
   const qIndex = raw.indexOf('?');
@@ -1029,8 +1109,9 @@ function route() {
   const match = path.match(/^\/s\/(\d{1,3})\/?$/);
   const reader = !!match;
   document.body.classList.toggle('is-reader', reader);
+  /* أزرار حجم الخط بقت جوه كارت السورة */
   const fs = $('#font-controls');
-  if (fs) fs.hidden = !reader;
+  if (fs) fs.hidden = true;
 
   if (match) {
     const n = +match[1];
@@ -1069,6 +1150,7 @@ function renderIndex() {
   document.title = 'مشكاة — القرآن الكريم';
   const pos = store.get('quran.pos', null);
   const page = el('div', 'page');
+  page.appendChild(backTo('#/quran', '→ رجوع'));
 
   const intro = el('section', 'intro');
   const rule = el('div', 'rule');
@@ -1082,7 +1164,12 @@ function renderIndex() {
   /* اتشال بلوك «أكمل القراءة» وبلوك «تحميل الصوتيات» من فوق */
   const head = el('div', 'section-head');
   head.appendChild(el('h2', null, 'السور'));
-  head.appendChild(el('span', 'count', `١١٤ سورة · ${verseLabel(6236)}`));
+  const count = el('span', 'count');
+  ['١١٤ سورة', '٣٠ جزءًا', '٦٠ حزبًا', verseLabel(6236)].forEach((t, i) => {
+    if (i) count.appendChild(el('span', 'cnt-dot', '·'));
+    count.appendChild(el('span', 'cnt-i', t));
+  });
+  head.appendChild(count);
   page.appendChild(head);
 
   const list = el('ul', 'surah-grid');
@@ -1106,6 +1193,47 @@ function renderIndex() {
 
 /* ---------- reader view ---------- */
 
+/* نص آية من السورة المحمّلة — بستخدمه في شيت التفسير */
+window.ayahTextOf = async function (n, a) {
+  try {
+    const d = await getSurah(n);
+    return (d && d.v && d.v[a - 1]) || '';
+  } catch (e) { return ''; }
+};
+
+/* قايمة الخطوط: شيت من تحت بشكل الموقع */
+function openFontSheet(onPick) {
+  const oldSheet = document.querySelector('.sheet');
+  if (oldSheet) oldSheet.remove();
+  const sheet = el('div', 'sheet');
+  const panel = el('div', 'sheet-panel font-sheet');
+  const head = el('div', 'sheet-head');
+  head.appendChild(el('span', 'sheet-where', 'نوع الخط'));
+  const close = el('button', 'sheet-close', '✕');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'إغلاق');
+  close.addEventListener('click', () => sheet.remove());
+  head.appendChild(close);
+  panel.appendChild(head);
+  const cur = document.documentElement.getAttribute('data-quran-font') || 'amiri';
+  QURAN_FONTS.forEach((f) => {
+    const b = el('button', 'font-opt' + (f.id === cur ? ' is-on' : ''), f.name);
+    b.type = 'button';
+    b.setAttribute('data-f', f.id);
+    b.addEventListener('click', () => {
+      applyQuranFont(f.id);
+      sheet.remove();
+      if (onPick) onPick();
+    });
+    panel.appendChild(b);
+  });
+  const openedAt = Date.now();
+  sheet.addEventListener('click', (e) => { if (e.target === sheet && Date.now() - openedAt > 300) sheet.remove(); });
+  sheet.appendChild(panel);
+  document.body.appendChild(sheet);
+}
+window.openFontSheet = openFontSheet;
+
 async function renderSurah(n, targetAyah) {
   const info = meta.surahs[n - 1];
   view = { type: 'read', n, lastPos: targetAyah || 1, freezeUntil: Date.now() + 900 };
@@ -1123,38 +1251,78 @@ async function renderSurah(n, targetAyah) {
 
   const reader = el('div', 'reader');
 
+  /* رجوع في صفحة القراءة: بيرجع للصفحة اللي جيت منها */
+  const backRow = el('div', 'reader-back');
+  backRow.appendChild(backTo('#/quran/read', '→ رجوع'));
+  reader.appendChild(backRow);
+
   /* header */
   const head = el('header', 'surah-head');
   head.appendChild(el('span', 'surah-no', toAr(info.n)));
   head.appendChild(el('h1', null, `سورة ${info.name}`));
   head.appendChild(el('p', 'surah-meta', `${info.type} · ${verseLabel(info.verses)}`));
+  /* البسملة بتتحط بعد زرار «استماع» (تحته) */
+  let bisEl = null;
   if (info.bis) {
-    const b = el('p', 'bismillah');
-    b.textContent = meta.bismillah;
-    head.appendChild(b);
+    bisEl = el('p', 'bismillah');
+    bisEl.textContent = meta.bismillah;
   }
+
+  /* صف علوي جوه الكارت: تنويه التفسير على جنب، ونوع الخط + تكبير/تصغير الخط على الجنب التاني */
+  const topRow = el('div', 'surah-top');
+  topRow.appendChild(el('span', 'surah-note', 'للتفسير اضغط على رقم الآية'));
+  const stGroup = el('div', 'st-group');
+  topRow.appendChild(stGroup);
+
+  /* تكبير/تصغير الخط: نفس أزرار الشريط العلوي بالظبط */
+  const fsCard = el('div', 'fs fs-card');
+  fsCard.setAttribute('role', 'group');
+  fsCard.setAttribute('aria-label', 'حجم الخط');
+  const fsMinus = el('button', null, 'أ−');
+  fsMinus.type = 'button';
+  fsMinus.setAttribute('aria-label', 'تصغير الخط');
+  const fsPlus = el('button', null, 'أ+');
+  fsPlus.type = 'button';
+  fsPlus.setAttribute('aria-label', 'تكبير الخط');
+  const syncFs = () => {
+    const m = document.getElementById('fs-minus');
+    const pl = document.getElementById('fs-plus');
+    if (m) fsMinus.disabled = m.disabled;
+    if (pl) fsPlus.disabled = pl.disabled;
+  };
+  fsMinus.addEventListener('click', () => {
+    const m = document.getElementById('fs-minus');
+    if (m && !m.disabled) { m.click(); syncFs(); }
+  });
+  fsPlus.addEventListener('click', () => {
+    const pl = document.getElementById('fs-plus');
+    if (pl && !pl.disabled) { pl.click(); syncFs(); }
+  });
+  fsCard.append(fsMinus, fsPlus);
+  stGroup.appendChild(fsCard);
+  syncFs();
 
   let syncAvail = null;
   const tools = el('div', 'surah-tools');
 
   if (typeof QURAN_FONTS !== 'undefined') {
-    const facePick = el('label', 'rec-pick');
-    facePick.appendChild(el('span', 'rec-label', 'الخط'));
-    const fsel = document.createElement('select');
-    fsel.id = 'face';
-    fsel.setAttribute('aria-label', 'اختيار خط المصحف');
-    const currentFace = document.documentElement.getAttribute('data-quran-font') || 'amiri';
-    QURAN_FONTS.forEach((f) => {
-      const opt = document.createElement('option');
-      opt.value = f.id;
-      opt.textContent = f.name;
-      if (f.id === currentFace) opt.selected = true;
-      fsel.appendChild(opt);
-    });
-    fsel.addEventListener('change', () => applyQuranFont(fsel.value));
-    facePick.appendChild(fsel);
-    tools.appendChild(facePick);
+    /* اختيار الخط: زرار صغير، والقايمة بتنزل من تحت بخلفية الموقع (مش قائمة المتصفح البيضاء) */
+    const facePick = el('button', 'rec-pick font-pick', null);
+    facePick.type = 'button';
+    facePick.setAttribute('aria-label', 'نوع الخط');
+    /* شيب صغير على الجنب بيكتب اسم الخط المختار، والدوسة بتنزّل القايمة */
+    const nm = el('span', 'fp-chip', '');
+    const faceName = () => {
+      const id = document.documentElement.getAttribute('data-quran-font') || 'amiri';
+      const f = QURAN_FONTS.filter((x) => x.id === id)[0] || QURAN_FONTS[0];
+      nm.textContent = f.name;
+    };
+    faceName();
+    facePick.append(nm);
+    facePick.addEventListener('click', () => openFontSheet(faceName));
+    stGroup.insertBefore(facePick, fsCard);
   }
+  head.prepend(topRow);
 
   const acts = el('div', 'surah-acts');
   const playAll = el('button', 'btn gold rc-listen', null);
@@ -1185,6 +1353,7 @@ async function renderSurah(n, targetAyah) {
   if (window.onCardListenChange) window.onCardListenChange(syncAvail);
 
   head.appendChild(tools);
+  if (bisEl) head.appendChild(bisEl);
   reader.appendChild(head);
 
   /* verses */
@@ -1216,6 +1385,17 @@ async function renderSurah(n, targetAyah) {
   });
   body.appendChild(frag);
   reader.appendChild(body);
+  /* سطر معلومة: الجزء والحزب والصفحة */
+  const place = (window.SURAH_PLACE || {})[n];
+  if (place) {
+    const info = el('div', 'read-info');
+    info.appendChild(el('span', null, 'الجزء ' + toAr(place[1])));
+    info.appendChild(el('span', 'ri-dot', '·'));
+    info.appendChild(el('span', null, 'الحزب ' + toAr(place[2])));
+    info.appendChild(el('span', 'ri-dot', '·'));
+    info.appendChild(el('span', null, 'صفحة ' + toAr(place[0])));
+    reader.insertBefore(info, body);
+  }
 
   /* previous / next */
   const nav = el('nav', 'surah-nav');
@@ -1564,7 +1744,7 @@ function renderSearch(query) {
 
   input.addEventListener('input', () => {
     const q = input.value;
-    history.replaceState(null, '', q.trim() ? `#/search?q=${encodeURIComponent(q.trim())}` : '#/search');
+    history.replaceState(history.state, '', q.trim() ? `#/search?q=${encodeURIComponent(q.trim())}` : '#/search');
     clearTimeout(timer);
     timer = setTimeout(() => run(q), 220);
   });
@@ -1594,6 +1774,19 @@ function wireChrome() {
     if (audio.paused) audio.play(); else audio.pause();
   });
   $('#p-close').addEventListener('click', stopAudio);
+  /* السورة السابقة / التالية من المشغّل نفسه */
+  const pNext = $('#p-next');
+  if (pNext) pNext.addEventListener('click', () => {
+    if (!player.on) return;
+    const nx = nextSurahOf(reciter(), player.n);
+    if (nx) playSurah(nx);
+  });
+  const pPrev = $('#p-prev');
+  if (pPrev) pPrev.addEventListener('click', () => {
+    if (!player.on) return;
+    const pv = surahStep(reciter(), player.n, -1);
+    if (pv) playSurah(pv);
+  });
   /* السهم بينقل صفحة كاملة: أول آية في الصفحة الجديدة، وصوتها معاها */
   const topOffset = () => {
     const bar = document.querySelector('.topbar') || document.querySelector('header');

@@ -6,7 +6,7 @@
    ========================================================================= */
 
 const HOME_SECTIONS = [
-  { href: '#/quran',   key: 'quran',   title: 'القرآن',               sub: '١١٤ سورة بالرسم العثماني' },
+  { href: '#/quran',   key: 'quran',   title: 'القرآن الكريم',         sub: '١١٤ سورة بالرسم العثماني' },
   { href: '#/hadith',  key: 'hadith',  title: 'الأحاديث',             sub: 'عشرة كتب · ٣٦ ألف حديث' },
   { href: '#/adhkar',  key: 'adhkar',  title: 'أذكار الصباح والمساء', sub: 'بالعدّ والتكرار' },
   { href: '#/duas',    key: 'duas',    title: 'أدعية',                sub: 'من حصن المسلم' },
@@ -33,9 +33,7 @@ const SEC_ICON = {
 function sectionHead(title, sub, back) {
   const head = el('div', 'sec-head');
   if (back) {
-    const a = el('a', 'back-link', back === '#/' ? '→ الرئيسية' : '→ رجوع');
-    a.href = back.startsWith('#') ? back : '#/';
-    head.appendChild(a);
+    head.appendChild(backTo(back, back === '#/' ? '→ الرئيسية' : '→ رجوع'));
   }
   head.appendChild(el('h1', null, title));
   if (sub) head.appendChild(el('p', 'sec-sub', sub));
@@ -52,7 +50,7 @@ function ornGrid(items) {
       const banner = el('span', 'orn-card-banner');
       const im = document.createElement('img');
       im.className = 'orn-img';
-      im.src = it.img;
+      applyCardArt(im, (it.key || (it.img || '').replace('assets/banners/orn-', '').replace('.svg', '')) + '@sq', it.img);
       im.alt = '';
       im.loading = 'lazy';
       im.decoding = 'async';
@@ -158,6 +156,71 @@ function paintThemeArt() {
 window.paintThemeArt = paintThemeArt;
 
 /* كارت الصلاة في الرئيسية: المواقيت فوق جواه، ورسمة باب المسجد تحتها أصغر */
+
+/* ---------- رسومات الكروت: نسخة 3D في الوضع الغامق ونسخة الخطوط في الفاتح ---------- */
+/* ستايل الرسم: نفس الخطوط القديمة بس أتخن + 3D على الخط نفسه (bld/bldl) */
+const ART_MODE = 'bld';  /* 'bld' = الجديد في الوضعين · '3d' = المصمت القديم (غامق فقط) · '' = خطوط فلات */
+const BLD = new Set(["bld-orn-adhkar.svg", "bld-orn-anbiya.svg", "bld-orn-clip-khatma.svg", "bld-orn-clip-khawatir.svg", "bld-orn-clip-qasas.svg", "bld-orn-clip-shorts.svg", "bld-orn-clip-video.svg", "bld-orn-clips.svg", "bld-orn-lessons.svg", "bld-orn-listen.svg", "bld-orn-misbaha.svg", "bld-orn-qibla.svg", "bld-orn-quran.svg", "bld-orn-seerah.svg", "bld-orn-sr-lessons.svg", "bld-orn-sr-listen.svg", "bld-orn-sr-read.svg", "bld-orn-sr-stories.svg", "bld-orn-tafsir.svg", "bld-orn-tasbih.svg", "bld-prayer.svg", "bld-quran.svg", "bld-sq-orn-clips.svg", "bld-sq-orn-lessons.svg", "bld-sq-orn-listen.svg", "bld-sq-orn-quran.svg", "bld-sq-orn-tafsir.svg", "bld-st-ant.svg", "bld-st-bird.svg", "bld-st-boat.svg", "bld-st-camel.svg", "bld-st-cave.svg", "bld-st-coins.svg", "bld-st-cow.svg", "bld-st-dam.svg", "bld-st-dog.svg", "bld-st-dome.svg", "bld-st-elephant.svg", "bld-st-flames.svg", "bld-st-garden.svg", "bld-st-gate.svg", "bld-st-lantern.svg", "bld-st-moon.svg", "bld-st-mountain.svg", "bld-st-palm.svg", "bld-st-scales.svg", "bld-st-sea.svg", "bld-st-sword.svg", "bld-st-table.svg", "bld-st-treasure.svg", "bld-st-well.svg", "bld-subj-adhkar.svg", "bld-subj-anbiya.svg", "bld-subj-duas.svg", "bld-subj-hadith.svg", "bld-subj-prayer-light.svg", "bld-subj-prayer.svg", "bld-subj-quran.svg", "bld-subj-seerah.svg", "bld-subj-tasbih.svg", "bldl-orn-adhkar.svg", "bldl-orn-anbiya.svg", "bldl-orn-clip-khatma.svg", "bldl-orn-clip-khawatir.svg", "bldl-orn-clip-qasas.svg", "bldl-orn-clip-shorts.svg", "bldl-orn-clip-video.svg", "bldl-orn-clips.svg", "bldl-orn-lessons.svg", "bldl-orn-listen.svg", "bldl-orn-misbaha.svg", "bldl-orn-qibla.svg", "bldl-orn-quran.svg", "bldl-orn-seerah.svg", "bldl-orn-sr-lessons.svg", "bldl-orn-sr-listen.svg", "bldl-orn-sr-read.svg", "bldl-orn-sr-stories.svg", "bldl-orn-tafsir.svg", "bldl-orn-tasbih.svg", "bldl-sq-orn-clips.svg", "bldl-sq-orn-lessons.svg", "bldl-sq-orn-listen.svg", "bldl-sq-orn-quran.svg", "bldl-sq-orn-tafsir.svg", "bldl-st-ant.svg", "bldl-st-bird.svg", "bldl-st-boat.svg", "bldl-st-camel.svg", "bldl-st-cave.svg", "bldl-st-coins.svg", "bldl-st-cow.svg", "bldl-st-dam.svg", "bldl-st-dog.svg", "bldl-st-dome.svg", "bldl-st-elephant.svg", "bldl-st-flames.svg", "bldl-st-garden.svg", "bldl-st-gate.svg", "bldl-st-lantern.svg", "bldl-st-moon.svg", "bldl-st-mountain.svg", "bldl-st-palm.svg", "bldl-st-scales.svg", "bldl-st-sea.svg", "bldl-st-sword.svg", "bldl-st-table.svg", "bldl-st-treasure.svg", "bldl-st-well.svg", "bldl-subj-adhkar.svg", "bldl-subj-anbiya.svg", "bldl-subj-duas.svg", "bldl-subj-hadith.svg", "bldl-subj-prayer-light.svg", "bldl-subj-prayer.svg", "bldl-subj-quran.svg", "bldl-subj-seerah.svg", "bldl-subj-tasbih.svg"]);
+function cardArtSrc(key, flat) {
+  if (!ART_MODE || !flat) return flat;
+  const base = flat.split('/').pop().replace(/\.(svg|jpg|png)$/i, '').replace(/-light$/, '');
+  const sq = String(key || '').indexOf('@sq') !== -1 ? 'sq-' : '';
+  if (ART_MODE === '3d') {
+    return document.documentElement.getAttribute('data-theme') === 'light' ? flat : ('assets/banners/3d-' + key + '.svg');
+  }
+  const dark = document.documentElement.getAttribute('data-theme') !== 'light';
+  const cand = (dark ? 'bld-' : 'bldl-') + sq + base + '.svg';
+  return BLD.has(cand) ? ('assets/banners/' + cand) : flat;
+}
+function applyCardArt(img, key, flat) {
+  img.dataset.artKey = key;
+  img.dataset.artFlat = flat;
+  img.onerror = () => { if (img.dataset.artFlat && img.getAttribute('src') !== img.dataset.artFlat) img.src = img.dataset.artFlat; };
+  img.src = cardArtSrc(key, flat);
+  const bld = ART_MODE === 'bld' && img.getAttribute('src').indexOf('/bld') !== -1;
+  img.classList.toggle('art3d', bld);
+}
+window.__applyCardArt = () => {
+  if (window.__upgradeArtImgs) window.__upgradeArtImgs();
+  document.querySelectorAll('img[data-art-key]').forEach((img) => {
+    const next = cardArtSrc(img.dataset.artKey, img.dataset.artFlat);
+    if (img.getAttribute('src') !== next) img.setAttribute('src', next);
+    img.classList.toggle('art3d', ART_MODE === 'bld' && next.indexOf('/bld') !== -1);
+  });
+};
+new MutationObserver(() => window.__applyCardArt())
+  .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+/* ترقية كل صور الرسومات في الموقع (مش بس اللي بتمر على applyCardArt) */
+const ART_RE = /assets\/banners\/([a-z0-9-]+)\.svg$/i;
+function upgradeArtImgs() {
+  document.querySelectorAll('img').forEach((img) => {
+    let flat = img.dataset.artFlat;
+    if (!flat) {
+      const m = (img.getAttribute('src') || '').match(ART_RE);
+      if (!m) return;
+      if (/^(bld|bldl|3d)-/.test(m[1])) return;
+      flat = img.dataset.artFlat = 'assets/banners/' + m[1] + '.svg';
+      if (!img.dataset.artKey) img.dataset.artKey = m[1];
+      img.onerror = () => { if (img.dataset.artFlat && img.getAttribute('src') !== img.dataset.artFlat) img.src = img.dataset.artFlat; };
+    }
+    const next = cardArtSrc(img.dataset.artKey, flat);
+    if (img.getAttribute('src') !== next) img.setAttribute('src', next);
+    img.classList.toggle('art3d', ART_MODE === 'bld' && next.indexOf('/bld') !== -1);
+  });
+}
+window.__upgradeArtImgs = upgradeArtImgs;
+let _artTick = null;
+function scheduleArtScan() {
+  if (_artTick) return;
+  _artTick = requestAnimationFrame(() => { _artTick = null; upgradeArtImgs(); });
+}
+if (document.body) {
+  new MutationObserver(scheduleArtScan).observe(document.body, { childList: true, subtree: true });
+}
+setTimeout(upgradeArtImgs, 60);
+setTimeout(upgradeArtImgs, 600);
+
 function prayerBigCard() {
   const card = el('div', 'big-card big-big pray-card');
   if (typeof prayerHomeCard === 'function') {
@@ -167,7 +230,7 @@ function prayerBigCard() {
   a.href = '#/prayer';
   const img = document.createElement('img');
   img.className = 'big-img pray-arch';
-  img.src = archSrc();
+  applyCardArt(img, 'prayer', 'assets/banners/subj-prayer.svg');
   img.alt = '';
   img.loading = 'lazy';
   img.decoding = 'async';
@@ -190,9 +253,12 @@ function renderHome() {
   /* كارت الصلاة أول كارت في الصفحة، والمواقيت بقت جواه فوق والرسمة تحتها أصغر */
   page.appendChild(prayerBigCard());
 
-  /* الأربعة اللي فوق: القرآن والأحاديث والأدعية والأذكار */
+  /* كارت القرآن الكريم الكبير تحت كارت الصلاة مباشرة (بنفس مقاس كارت التفسير) */
+  page.appendChild(bigSubjectCard('#/quran', 'quran', 'القرآن الكريم', 'قراءة · استماع · PDF'));
+
+  /* الأربعة اللي بعديه: تفسير والأحاديث والأدعية والأذكار */
   const subjects = [
-    { href: '#/quran', key: 'quran', title: 'القرآن', sub: 'قراءة · استماع · PDF' },
+    { href: '#/tafsir', key: 'tafsir', title: 'تفسير', sub: 'تفسير القرآن صوتًا' },
     { href: '#/hadith', key: 'hadith', title: 'الأحاديث', sub: 'قراءة · استماع · PDF' },
     { href: '#/duas', key: 'duas', title: 'الأدعية', sub: 'من حصن المسلم' },
     { href: '#/adhkar', key: 'adhkar', title: 'الأذكار', sub: 'صباح ومساء' },
@@ -220,6 +286,9 @@ function renderHome() {
     const order = window.orderedKeys(subjects.map((s) => s.key));
     subjects.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   }
+  /* تفسير ياخد مكان القرآن الكريم بالظبط (أول كارت في الشبكة) */
+  const tafIdx = subjects.findIndex((x) => x.key === 'tafsir');
+  if (tafIdx > 0) subjects.unshift(subjects.splice(tafIdx, 1)[0]);
 
   /* بوصلة الواجهة: السهم بيلف مع حركة الموبايل، ولما تدوس عليها بتطلب الإذن وتفتح الصفحة */
   function qbTileBearing() {
@@ -254,18 +323,16 @@ function renderHome() {
     const grid = el('div', 'subj-grid');
     list.forEach((it) => {
       if (it.key === 'tasbih' && typeof misbahaCard === 'function') {
-        /* كارت المسبحة الحي: نفس الخرز اللي بيلف ويعدّ لما تدوس، بس بالحجم الصغير */
-        const box = el('div', 'subj-card subj-tasbih-live');
+        /* كارت المسبحة في الرئيسية بيفتح صفحة المسبحة زي باقي الكروت.
+           العدّ نفسه جوه الصفحة؛ الخرز هنا للعرض بس عشان الدوسة تفتح. */
+        const box = el('a', 'subj-card subj-tasbih-live');
+        box.href = it.href || '#/tasbih';
         box.appendChild(el('span', 'subj-name subj-name-strip', it.title));
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'misbaha-tap';
-        btn.setAttribute('aria-label', 'عدّ تسبيحة');
         const dhikr = el('span', 'tasbih-live-dhikr', '');
         const widget = misbahaCard((txt) => { dhikr.textContent = txt; });
-        btn.appendChild(widget);
-        btn.addEventListener('click', () => widget.countOne());
-        box.appendChild(btn);
+        const holder = el('span', 'misbaha-holder');
+        holder.appendChild(widget);
+        box.appendChild(holder);
         box.appendChild(dhikr);
         grid.appendChild(box);
         return;
@@ -285,7 +352,7 @@ function renderHome() {
         img = document.createElement('img');
         img.className = 'subj-img';
         const art = it.key === 'tasbih' ? 'orn-misbaha' : (isArt ? 'orn-' + it.key : 'subj-' + it.key);
-        img.src = 'assets/banners/' + art + '.svg';
+        applyCardArt(img, it.key, 'assets/banners/' + art + '.svg');
         img.alt = '';
         img.loading = 'lazy';
         img.decoding = 'async';
@@ -301,16 +368,13 @@ function renderHome() {
 
   page.appendChild(subjGrid(subjects));
 
-  /* المسبحة بعد الستة، بنفس مقاس كارت الصلاة */
-  page.appendChild(bigSubjectCard('#/tafsir', 'tafsir', 'تفسير', 'تفسير القرآن صوتًا'));
-
   /* السيرة النبوية وقصص الأنبياء على طول تحت المسبحة */
   page.appendChild(subjGrid(tail));
 
   page.appendChild(ornGrid([
     { href: '#/quran/read', label: 'فهرس السور', icon: 'quran', img: 'assets/banners/orn-quran.svg' },
     { href: '#/search', label: 'بحث في القرآن', icon: 'tafsir', img: 'assets/banners/orn-tafsir.svg' },
-    { href: '#/imsakiya', label: 'امساكية رمضان', icon: 'tasbih', img: 'assets/banners/orn-tasbih.svg' },
+    { href: '#/clips', label: 'مقتطفات إيمانية', icon: 'listen', img: 'assets/banners/orn-clips.svg' },
     { href: '#/lessons', label: 'خطب ودروس', icon: 'lessons', img: 'assets/banners/orn-lessons.svg' },
     { href: '#/nasheed', label: 'أناشيد وابتهالات', icon: 'listen', img: 'assets/banners/orn-listen.svg' }
   ]));
@@ -375,14 +439,39 @@ function completeCard() {
   return wrap;
 }
 
+/* كارت كبير ببانر «كل القراء» — بيودّي على قائمة الشيوخ */
+function allRecitersCard(nRec) {
+  /* كارت صغير متمركز فوق التلات كروت، بنفس الذهبي بتاعهم، وعليه «كل القراء» بس */
+  const wrap = el('div', 'arc-wrap');
+  const a = el('a', 'all-reciters-card');
+  a.href = '#/reciters/all';
+  a.setAttribute('aria-label', 'كل القراء — اختيار القارئ والسورة والاستماع');
+  const wm = el('span', 'arc-wm');
+  wm.setAttribute('aria-hidden', 'true');
+  wm.innerHTML = '<svg viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">'
+    + '<circle cx="100" cy="100" r="80"/>'
+    + '<path d="M70 126V97a30 30 0 0 1 60 0v29"/>'
+    + '<path d="M60 126h80"/>'
+    + '<path d="M100 74c7.4 5.9 11 10.4 11 15.6a11 11 0 0 1-22 0c0-5.2 3.6-9.7 11-15.6Z" fill="currentColor" stroke="none"/>'
+    + '<text x="100" y="158" text-anchor="middle" font-family="Amiri, Amiri Quran, serif" font-size="24" fill="currentColor" stroke="none">مشكاة</text>'
+    + '</svg>';
+  a.appendChild(wm);
+  a.appendChild(el('span', 'arc-name', 'كل القراء'));
+  wrap.appendChild(a);
+  return wrap;
+}
+
 function renderQuranHub() {
   view = { type: 'hub' };
-  document.title = 'القرآن — مشكاة';
+  document.title = 'القرآن الكريم — مشكاة';
   const page = el('div', 'page');
-  page.appendChild(sectionHead('القرآن', 'المصحف كاملًا — قراءة واستماع وتحميل', '#/'));
+  page.appendChild(sectionHead('القرآن الكريم', 'المصحف كاملًا — قراءة واستماع وتحميل', '#/'));
+  const nRec = (meta && meta.reciters ? toAr(meta.reciters.length) : '');
+  /* «كل القراء»: كارت كبير ببانر جوه قسم القرآن */
+  page.appendChild(allRecitersCard(nRec));
   page.appendChild(optionGrid([
     { href: '#/quran/read', key: 'quran', title: 'قراءة', sub: '١١٤ سورة بالرسم العثماني' },
-    { href: '#/reciters', key: 'listen', title: 'استماع', sub: (meta && meta.reciters ? toAr(meta.reciters.length) : '') + ' قارئًا · استماع وتحميل' },
+    { href: '#/reciters', key: 'listen', title: 'استماع', sub: nRec + ' قارئًا · استماع وتحميل' },
     { href: '#/downloads', key: 'download', title: 'تحميل', sub: 'سورة بسورة' },
   ]));
   app.replaceChildren(page);
@@ -901,11 +990,96 @@ function flashNote(msg) {
   setTimeout(() => t.remove(), 2200);
 }
 
+/* صفحة القارئ للاستماع: اختيار السورة وتشغيلها (والتشغيل بيكمّل لوحده) */
+function renderListen(rid) {
+  const r = meta.reciters.filter((x) => x.id === rid)[0] || meta.reciters[0];
+  view = { type: 'listen', id: r.id };
+  document.title = r.name + ' — استماع — مشكاة';
+  if (typeof window.setReciter === 'function') window.setReciter(r.id);
+
+  const page = el('div', 'page');
+  /* رجوع بس، وبعده صف صغير: صورة القارئ واسمه — من غير أي كارت كبير ولا تحميل */
+  const back = backTo('#/reciters/all', '→ رجوع');
+  page.appendChild(back);
+  const head = el('div', 'listen-head');
+  const avatarImg = document.createElement('img');
+  avatarImg.className = 'listen-av';
+  avatarImg.src = 'assets/portraits/rec-' + r.id + '.jpg';
+  avatarImg.alt = '';
+  avatarImg.addEventListener('error', () => avatarImg.remove());
+  head.appendChild(avatarImg);
+  const nm = el('h1', 'listen-name', r.name);
+  head.appendChild(nm);
+  page.appendChild(head);
+
+  const avail = reciterSurahs(r) || meta.surahs.map((x) => x.n);
+  const list = el('div', 'clip-list');
+  meta.surahs.filter((s2) => avail.indexOf(s2.n) > -1).forEach((s2) => {
+    const row = el('div', 'lib-row');
+    const main = el('div', 'lib-main');
+    main.appendChild(el('span', 'lib-title', 'سورة ' + s2.name));
+    row.appendChild(main);
+    const acts = el('div', 'lib-acts');
+    const b = el('button', 'lib-btn', null);
+    b.type = 'button';
+    b.innerHTML = ICON.play;
+    b.setAttribute('aria-label', 'استماع لسورة ' + s2.name);
+    const start = () => {
+      if (typeof window.setReciter === 'function') window.setReciter(r.id);
+      if (typeof window.playSurah === 'function') window.playSurah(s2.n);
+    };
+    b.addEventListener('click', start);
+    row.addEventListener('click', (e) => { if (!e.target.closest('.lib-btn')) start(); });
+    acts.appendChild(b);
+    row.appendChild(acts);
+    list.appendChild(row);
+  });
+  page.appendChild(list);
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
+}
+
+/* كل القرّاء: قائمة كاملة بالصور والأسماء، والدوسة تفتح قائمة سور القارئ */
+function renderAllReciters() {
+  view = { type: 'allReciters' };
+  document.title = 'كل القراء — مشكاة';
+  const page = el('div', 'page');
+  page.appendChild(sectionHead('كل القراء', toAr(meta.reciters.length) + ' قارئ — قراءة متواصلة', '#/reciters'));
+  const list = el('div', 'rec-all-list');
+  meta.reciters.forEach((r) => {
+    const a = el('a', 'rec-all-row');
+    a.href = '#/listen?r=' + r.id;
+    const img = document.createElement('img');
+    img.className = 'rec-all-img';
+    img.src = 'assets/portraits/rec-' + r.id + '.jpg';
+    img.alt = '';
+    img.loading = 'lazy';
+    img.addEventListener('error', () => img.remove());
+    const txt = el('span', 'rec-all-txt');
+    txt.appendChild(el('span', 'rec-all-name', r.name));
+    txt.appendChild(el('span', 'rec-all-sub', toAr(reciterCount(r)) + ' سورة'));
+    const go = el('span', 'rec-all-go', null);
+    go.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>';
+    a.append(img, txt, go);
+    list.appendChild(a);
+  });
+  page.appendChild(list);
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
+}
+
 function renderReciters() {
   view = { type: 'reciters' };
   document.title = 'القرآن بالصوت — مشكاة';
   const page = el('div', 'page');
   page.appendChild(sectionHead('القرآن الكريم بالصوت', 'اختار القارئ واستمع على طول', '#/'));
+
+  /* زر يفتح قائمة كل القرّاء بأسمائهم وصورهم */
+  const allBtn = el('a', 'btn gold all-reciters-btn');
+  allBtn.href = '#/reciters/all';
+  allBtn.innerHTML = ICON.list + '<span>كل القراء</span>';
+  allBtn.setAttribute('aria-label', 'عرض كل القراء');
+  page.appendChild(allBtn);
 
   const pos = store.get('quran.pos', null);
   let cur = meta.reciters.filter((x) => x.id === store.get('quran.reciter', null))[0] || meta.reciters[0];
@@ -1071,8 +1245,7 @@ function renderPdfFile(o) {
   document.title = o.title + ' — مشكاة';
   const page = el('div', 'page pdf-view-page');
 
-  const back = el('a', 'back-link', o.backLabel || '→ رجوع');
-  back.href = o.backHref || '#/pdf';
+  const back = backTo(o.backHref || '#/pdf', o.backLabel || '→ رجوع');
   page.appendChild(back);
 
   const head = el('div', 'pdf-view-head');
@@ -1461,12 +1634,28 @@ async function openTafsirSheet(n, a) {
   close.type = 'button';
   close.setAttribute('aria-label', 'إغلاق');
   close.addEventListener('click', () => sheet.remove());
-  sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.remove(); });
+  /* لمسة عابرة بعد الفتح مباشرةً مِش تغلق الشيت */
+  const openedAt = Date.now();
+  sheet.addEventListener('click', (e) => {
+    if (e.target === sheet && Date.now() - openedAt > 350) sheet.remove();
+  });
 
   const head = el('div', 'sheet-head');
   head.appendChild(el('span', 'sheet-where', `سورة ${meta.surahs[n - 1].name} · الآية ${toAr(a)}`));
   head.appendChild(close);
   panel.appendChild(head);
+
+  /* نص الآية نفسه فوق التفسير */
+  const ayahEl = el('p', 'taf-ayah', '');
+  ayahEl.hidden = true;
+  panel.appendChild(ayahEl);
+  if (typeof window.ayahTextOf === 'function') {
+    window.ayahTextOf(n, a).then((t) => {
+      if (!t) return;
+      ayahEl.textContent = '﴿ ' + t + ' ﴾';
+      ayahEl.hidden = false;
+    }).catch(() => {});
+  }
 
   const bodyEl = el('div', 'taf-body');
   panel.appendChild(bodyEl);
@@ -2533,12 +2722,13 @@ async function renderShaarawySura(n) {
 function routeExtra(path, params) {
   if (!path.startsWith('/downloads')) document.body.classList.remove('is-downloads');
   const mh = document.getElementById('masthead');
-  if (mh) mh.hidden = path !== '/';
+  /* الهيدر (مشكاة + الساعة) ظاهر فوق في كل الصفحات زي الرئيسية */
+  if (mh) mh.hidden = false;
   document.body.classList.toggle('is-home', path === '/');
   /* صفحات الأيقونات القصيرة: علامة مائية كبيرة باللوجو */
   const HUB_MARKS = { '/quran': 1, '/hadith': 1, '/duas': 1 };
   const wasHub = document.body.classList.contains('is-hub');
-  document.body.classList.toggle('is-hub', !!HUB_MARKS[path]);
+  document.body.classList.toggle('is-hub', !!HUB_MARKS[path] || path.indexOf('/clips') === 0);
   if (wasHub !== document.body.classList.contains('is-hub') && typeof paintWatermarkWords === 'function') paintWatermarkWords();
 
   if (path === '/') { renderHome(); return true; }
@@ -2553,7 +2743,14 @@ function routeExtra(path, params) {
   if (path === '/adhkar/wird/morning') { renderWird('morning'); return true; }
   if (path === '/adhkar/wird/evening') { renderWird('evening'); return true; }
   if (path === '/zip') { location.replace('#/reciters'); return true; }
+  if (path === '/listen') { renderListen(params.get('r') || (store.get('quran.reciter', null))); return true; }
+  if (path === '/reciters/all') { renderAllReciters(); return true; }
   if (path === '/reciters') { renderReciters(); return true; }
+  if (path === '/clips') { if (typeof window.renderClips === 'function') { window.renderClips(); return true; } return false; }
+  let clp = path.match(/^\/clips\/([a-z0-9-]+)$/);
+  if (clp) { if (typeof window.renderClipSheikh === 'function') { window.renderClipSheikh(clp[1]); return true; } return false; }
+  clp = path.match(/^\/clips\/([a-z0-9-]+)\/([a-z0-9-]+)$/);
+  if (clp) { if (typeof window.renderClipList === 'function') { window.renderClipList(clp[1], clp[2]); return true; } return false; }
   if (path === '/lessons') { renderLessons(); return true; }
   if (path === '/nasheed') { renderNasheed(); return true; }
   let ns = path.match(/^\/nasheed\/([a-z0-9-]+)$/);
@@ -3186,7 +3383,7 @@ function bigSubjectCard(href, key, title, sub) {
   a.appendChild(el('span', 'big-name big-name-top', title));
   const img = document.createElement('img');
   img.className = 'big-img';
-  img.src = 'assets/banners/' + (key === 'tafsir' ? 'orn-tafsir' : 'subj-' + key) + '.svg';
+  applyCardArt(img, key, 'assets/banners/' + (key === 'tafsir' ? 'orn-tafsir' : 'subj-' + key) + '.svg');
   img.alt = '';
   img.loading = 'lazy';
   img.decoding = 'async';
@@ -3264,29 +3461,14 @@ document.addEventListener('click', (e) => {
   const svg = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (I[k] || I.book) + '</svg>';
 
   /* الشريط من اليمين للشمال: القرآن الكريم، الصلاة، الرئيسية (في النص)، الأحاديث، المزيد */
+  /* الشريط السفلي: الرئيسية بس — الباقي كله له كروت في الرئيسية */
   const items = [
-    { key: 'quran',  href: '#/quran',  label: 'القرآن الكريم' },
-    { key: 'prayer', href: '#/prayer', label: 'الصلاة' },
-    { key: 'home',   href: '#/',       label: 'الرئيسية' },
-    { key: 'hadith', href: '#/hadith', label: 'الأحاديث' },
-    { key: 'more',   href: '#',        label: 'المزيد', sheet: true }
+    { key: 'home',   href: '#/',       label: 'الرئيسية' }
   ];
 
-  const more = [
-    { href: '#/search',     label: 'بحث في القرآن',    icon: 'search', key: 'search' },
-    { href: '#/quran/read', label: 'فهرس السور',       icon: 'quran', key: 'index' },
-    { href: '#/adhkar',     label: 'الأذكار',         icon: 'adhkar', key: 'adhkar' },
-    { href: '#/prayer/duas',   label: 'الأدعية',       icon: 'dua', key: 'duas' },
-    { href: '#/prayer/khatma', label: 'ختمة الصلاة',   icon: 'khatma', key: 'khatma' },
-    { href: '#/prayer/sunan',  label: 'السنن',         icon: 'sunan', key: 'sunan' },
-    { href: '#/seerah',     label: 'السيرة النبوية',   icon: 'star', key: 'seerah' },
-    { href: '#/anbiya',     label: 'قصص الأنبياء',     icon: 'book', key: 'anbiya' },
-    { href: '#/qibla',      label: 'القبلة',            icon: 'qibla', key: 'qibla' },
-    { href: '#/tafsir',     label: 'تفسير',             icon: 'tafsir', key: 'tafsir' },
-    { href: '#/lessons',    label: 'خطب ودروس',     icon: 'lessons', key: 'lessons' },
-    { href: '#/nasheed',    label: 'أناشيد وابتهالات', icon: 'listen', key: 'nasheed' },
-    { href: '#/tasbih',     label: 'المسبحة',          icon: 'adhkar', key: 'tasbih' }
-  ];
+  /* «المزيد» فيه بس اللي مش موجود في الرئيسية ولا جوه الصلاة: ختمة الصلاة.
+     أي حاجة ليها كارت في الرئيسية أو في شريطها متشالة من هنا عشان مفيش تكرار. */
+  const more = [];
 
   const orderFn = window.orderedMoreKeys || window.orderedKeys;
   if (typeof orderFn === 'function') {
@@ -3305,7 +3487,7 @@ document.addEventListener('click', (e) => {
   }
 
   const nav = document.createElement('nav');
-  nav.className = 'bnav';
+  nav.className = 'bnav' + (items.length === 1 ? ' bnav-solo' : '');
   nav.setAttribute('aria-label', 'تنقل سريع');
   items.forEach((it) => {
     const a = document.createElement('a');

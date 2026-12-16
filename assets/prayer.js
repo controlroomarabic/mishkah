@@ -919,8 +919,11 @@
   }
 
   function paintClock() {
+    const txt = clockText(new Date());
     const el = document.getElementById('mh-time');
-    if (el) el.textContent = clockText(new Date());
+    if (el) el.textContent = txt;
+    const hc = document.getElementById('hdr-clock');
+    if (hc) hc.textContent = txt;
   }
 
   function paintDates() {
