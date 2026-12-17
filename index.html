@@ -18,7 +18,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b1220">
 <script>try{var _sk=localStorage.getItem('mishkah.skin');if(_sk&&_sk!=='navy'){document.documentElement.setAttribute('data-skin',_sk);if(_sk==='parchment'||_sk==='white')document.documentElement.setAttribute('data-theme','light');}}catch(e){}</script>
-<link rel="stylesheet" href="assets/style.css?v=637b">
+<link rel="stylesheet" href="assets/style.css?v=654a">
 </head>
 <body>
 
@@ -38,11 +38,12 @@
     </span>
   </a>
   </div>
+  <div class="hdr-search" id="hdr-search">
+    <svg class="hdr-search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+    <input type="search" id="hdr-search-input" class="hdr-search-input" placeholder="ابحث هنا" autocomplete="off" enterkeyhint="search" aria-label="ابحث في كل الموقع" />
+  </div>
+  <div class="find-panel" id="find-panel" hidden></div>
   <nav class="topnav" aria-label="أدوات">
-    <a class="navlink" href="#/search" aria-label="بحث">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-      <span>بحث</span>
-    </a>
     <div class="fs" id="font-controls" hidden role="group" aria-label="حجم الخط">
       <button type="button" id="fs-minus" aria-label="تصغير الخط">أ−</button>
       <button type="button" id="fs-plus" aria-label="تكبير الخط">أ+</button>
@@ -52,6 +53,7 @@
     <button type="button" class="iconbtn hdr-app" id="app-qr-btn" aria-label="تطبيق مشكاة">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M12 7.6v5.6"/><path d="m9.5 10.7 2.5 2.5 2.5-2.5"/><path d="M10.3 18.4h3.4"/></svg>
     </button>
+    <div class="hdr-counts" id="hdr-counts" hidden></div>
   </nav>
 </header>
 
@@ -102,18 +104,20 @@
 <script src="assets/i18n.js?v=601a"></script>
 <script src="assets/content.js?v=405"></script>
 <script src="assets/app.js?v=601a"></script>
-<script src="assets/extra.js?v=601a"></script>
+<script src="assets/extra.js?v=647a"></script>
 <script src="assets/juzmap.js?v=601a"></script>
 <script src="assets/clips.js?v=601a"></script>
 <script src="assets/qibla.js?v=519"></script>
 <script src="assets/prayer.js?v=519b"></script>
 <script src="assets/library.js?v=522"></script>
 <script src="assets/seerah.js?v=405"></script>
+<script src="assets/find.js?v=650a"></script>
+<script src="assets/counters.js?v=656a"></script>
 <script src="assets/allaudio.js?v=405"></script>
 <div class="install-toast" id="install-toast" hidden></div>
 <script>
 if ("serviceWorker" in navigator) {
-  var MYBUILD = "637";
+  var MYBUILD = "656";
   var busy = false;
   function checkUpdate() {
     if (busy) return;

@@ -2780,6 +2780,7 @@ function routeExtra(path, params) {
   if (clp) { if (typeof window.renderClipSheikh === 'function') { window.renderClipSheikh(clp[1]); return true; } return false; }
   clp = path.match(/^\/clips\/([a-z0-9-]+)\/([a-z0-9-]+)$/);
   if (clp) { if (typeof window.renderClipList === 'function') { window.renderClipList(clp[1], clp[2]); return true; } return false; }
+  if (path === '/find') { if (typeof window.renderFind === 'function') { window.renderFind(params.get('q') || ''); return true; } return false; }
   if (path === '/lessons') { renderLessons(); return true; }
   if (path === '/nasheed') { renderNasheed(); return true; }
   let ns = path.match(/^\/nasheed\/([a-z0-9-]+)$/);
@@ -3679,6 +3680,72 @@ applySkin(getSkin());
   document.body.appendChild(sheet);
   window.addEventListener('hashchange', () => { closeSheet(); paint(); });
   paint();
+})();
+
+/* ---------- لمعة مشتركة على الكروت (نفس لمعة «مشكاة» في الهيرو) ---------- */
+
+const GLOW_SWEEP_SEL = '[class*="card"], [class*="tile"], .beads, .loc-card, .surah-head, .sh-card, .sr-tile, .hub-tile, .adh-big, .adh-mini, .ad-card, .lib-row';
+
+function applyGlowSweep() {
+  const nodes = document.querySelectorAll(GLOW_SWEEP_SEL);
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (n.querySelector(':scope > .gsweep')) continue;
+    /* كروت بس: حجم معقول، ومش جوه كارت تاني (منع تكرار اللمعة) */
+    const r = n.getBoundingClientRect();
+    if (r.width < 150 || r.height < 56) continue;
+    if (n.parentElement && n.parentElement.closest(GLOW_SWEEP_SEL)) continue;
+    if (getComputedStyle(n).position === 'static') n.style.position = 'relative';
+    const s = document.createElement('span');
+    s.className = 'gsweep';
+    s.setAttribute('aria-hidden', 'true');
+    /* إزاحة صغيرة بين الكروت عشان اللمعة تلف كموجة، نفس السرعة */
+    s.style.setProperty('--gs-delay', (-(i % 6) * 0.42).toFixed(2) + 's');
+    n.appendChild(s);
+  }
+}
+
+let gsweepQueued = false;
+function queueGlowSweep() {
+  if (gsweepQueued) return;
+  gsweepQueued = true;
+  requestAnimationFrame(function () { gsweepQueued = false; applySignature(); });
+}
+
+/* لمعة داخل الحروف: نفس توقيع «مشكاة»، على العناوين والأسماء والأزرار */
+const SHEEN_SEL = '.sec-head h1, .section-head h2, .sc-title, .hub-name, .sh-name, .sr-tile-title, .rc-card-name, .rc-name, .big-name, .subj-name, .orn-card-name, .adh-big-name, .adh-mini-name, .anb-name, .s-name, .pt-tab, .chip, .tab, .btn, .pray-card b, .pray-card strong';
+
+function applySheen() {
+  const list = document.querySelectorAll(SHEEN_SEL);
+  for (let i = 0; i < list.length; i++) {
+    const el = list[i];
+    if (el.querySelector('svg, img')) {
+      const kids = el.querySelectorAll('span');
+      for (let j = 0; j < kids.length; j++) {
+        const k = kids[j];
+        if (!k.querySelector('*') && k.textContent.trim()) k.classList.add('sheen-text');
+      }
+    } else if (!el.querySelector('*') && el.textContent.trim()) {
+      el.classList.add('sheen-text');
+    }
+  }
+}
+
+/* الأيقونات: توهّج خفيف بنفس الإيقاع */
+const ICON_SEL = '.subj-card svg, .big-card svg, .hub-tile svg, .hub-icon, .tile-icon, .orn-img, img.art3d, .pray-card svg, .pt-tab svg';
+
+function applyIconSheen() {
+  const list = document.querySelectorAll(ICON_SEL);
+  for (let i = 0; i < list.length; i++) list[i].classList.add('icon-sheen');
+}
+
+function applySignature() { applySheen(); applyIconSheen(); }  /* اللمعة على الحروف بس، مفيش لمعان على سطح الكارت */
+
+(function initGlowSweep() {
+  const root = document.getElementById('app') || document.body;
+  applySignature();
+  if (window.MutationObserver) new MutationObserver(queueGlowSweep).observe(root, { childList: true, subtree: true });
+  window.addEventListener('hashchange', queueGlowSweep);
 })();
 
 /* شغّل التحميل المسبق بعد ما الصفحة تخلص تحميل */
