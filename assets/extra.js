@@ -3481,6 +3481,15 @@ const SKINS = [
   { k: 'olive', label: 'زيتي', dot: '#181e0f' },
   { k: 'onyx', label: 'أسود خالص', dot: '#000000' },
   { k: 'white', label: 'أبيض', dot: '#ffffff' },
+  /* ثمانية ألوان من بالِتات محمود */
+  { k: 'bronze', label: '١ · أسود وذهبي برونزي', dot: '#c5a15b' },
+  { k: 'royal', label: '٢ · كحلي ملكي', dot: '#54c8e8' },
+  { k: 'violet', label: '٣ · بنفسجي وردي', dot: '#e56baa' },
+  { k: 'teal', label: '٤ · زمردي وتركواز', dot: '#18a6a0' },
+  { k: 'steel', label: '٥ · رمادي فضي', dot: '#aeb8c2' },
+  { k: 'garnet', label: '٦ · نبيتي داكن', dot: '#a3223d' },
+  { k: 'copper', label: '٧ · نحاسي برتقالي', dot: '#f07827' },
+  { k: 'ivory', label: '٨ · عاجي شامبين', dot: '#f2e9d8' },
 ];
 function getSkin() {
   try { return localStorage.getItem('mishkah.skin') || 'navy'; } catch (e) { return 'navy'; }
@@ -3490,7 +3499,7 @@ function applySkin(k) {
   else document.documentElement.setAttribute('data-skin', k);
   try { localStorage.setItem('mishkah.skin', k); } catch (e) {}
   /* رَقّ ذهبي وضع فاتح، والباقي غامق */
-  const wantLight = k === 'parchment' || k === 'white';
+  const wantLight = k === 'parchment' || k === 'white' || k === 'ivory';
   if (typeof setTheme === 'function') setTheme(wantLight ? 'light' : 'dark', { manual: true });
   else setTimeout(() => { if (typeof setTheme === 'function') setTheme(wantLight ? 'light' : 'dark', { manual: true }); }, 400);
 }
