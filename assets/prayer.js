@@ -915,7 +915,10 @@
     h = h % 12;
     if (h === 0) h = 12;
     const m = d.getMinutes();
-    return toAr(h) + ':' + (m < 10 ? toAr(0) : '') + toAr(m) + ' ' + half;
+    /* إنجليزي: أرقام لاتينية AM/PM — عربي: أرقام عربية وصباحاً/مساءً */
+    const dg = (n) => (en ? String(n) : toAr(n));
+    const mm = m < 10 ? dg(0) + dg(m) : dg(m);
+    return dg(h) + ':' + mm + ' ' + half;
   }
 
   function paintClock() {

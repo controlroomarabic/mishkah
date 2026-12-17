@@ -122,8 +122,9 @@ function setTheme(name, opts) {
   }
   const btn = $('#theme-toggle');
   if (btn) {
-    btn.innerHTML = name === 'dark' ? ICON.sun : ICON.moon;
-    btn.setAttribute('aria-label', name === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي');
+    /* الزرار عيّنة لون بس: دايرة بلون الثيم الشغال، بتلف على الثيمات */
+    btn.innerHTML = '';
+    btn.setAttribute('aria-label', 'تغيير الألوان');
   }
   const tc = $('meta[name="theme-color"]');
   if (tc) tc.setAttribute('content', name === 'dark' ? '#0b1220' : '#d9c7a2');

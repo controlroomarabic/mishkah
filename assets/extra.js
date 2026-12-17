@@ -669,6 +669,25 @@ function renderTafsirUnavailable() {
   window.scrollTo({ top: 0 });
 }
 
+/* ---------- هيكل تحميل (سكيلتون) للقوائم اللي بتستنى JSON كبير ---------- */
+
+function skeletonGrid(n) {
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < n; i++) frag.appendChild(el('div', 'sh-card sh-skel'));
+  return frag;
+}
+
+/* تحميل مسبق في وقت الفراغ: أول ضغطة على القسم تبقى فورية */
+function prefetchBigLists() {
+  if (location.search.indexOf('noprefetch') > -1) return;
+  const c = navigator.connection || {};
+  if (c.saveData || /^(slow-)?2g$/.test(c.effectiveType || '')) return;
+  const run = () => { getLessons().catch(() => {}); getNasheed().catch(() => {}); };
+  if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 4000 });
+  else setTimeout(run, 2500);
+}
+window.prefetchBigLists = prefetchBigLists;
+
 /* ---------- خطب ودروس (كارت لكل شيخ) ---------- */
 
 let lessonsCache = null; /* البيانات الخام زي ما هي — التعديلات بتتطبق عند كل رسم */
@@ -714,6 +733,13 @@ async function renderLessons() {
   document.title = 'خطب ودروس — مشكاة';
   const page = el('div', 'page');
   page.appendChild(sectionHead('خطب ودروس', 'دروس ومقتطفات ومواعظ — تعلم', '#/'));
+  /* الهيكل بيتعرض فورًا، والقايمة بتتكمّل بعد ما البيانات توصل */
+  const grid = el('div', 'sh-grid is-loading');
+  grid.appendChild(skeletonGrid(6));
+  page.appendChild(grid);
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
+
   const data = await getLessons();
   if (view.type !== 'lessons') return;
   const PRIORITY = ['shaarawy', 'othman', 'samir'];
@@ -721,16 +747,14 @@ async function renderLessons() {
     const ia = PRIORITY.indexOf(a.id), ib = PRIORITY.indexOf(b.id);
     return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
   });
+  grid.classList.remove('is-loading');
   if (!list.length) {
     page.appendChild(el('p', 'sr-note', 'مفيش دروس متاحة دلوقتي.'));
-    app.replaceChildren(page);
+    grid.remove();
     return;
   }
-  const grid = el('div', 'sh-grid');
+  grid.replaceChildren();
   list.forEach((sh, i) => grid.appendChild(sheikhCard(sh, i)));
-  page.appendChild(grid);
-  app.replaceChildren(page);
-  window.scrollTo({ top: 0 });
 }
 
 async function renderSheikh(id) {
@@ -846,19 +870,24 @@ async function renderNasheed() {
   document.title = 'أناشيد وابتهالات — مشكاة';
   const page = el('div', 'page');
   page.appendChild(sectionHead('أناشيد وابتهالات', '', '#/'));
-  const data = await getNasheed();
-  if (view.type !== 'nasheed') return;
-  const list = ((data && data.munshids) || []).filter((m) => (m.tracks || []).length);
-  if (!list.length) {
-    page.appendChild(el('p', 'sr-note', 'مفيش أناشيد متاحة دلوقتي.'));
-    app.replaceChildren(page);
-    return;
-  }
-  const grid = el('div', 'sh-grid');
-  list.forEach((m, i) => grid.appendChild(munshidCard(m, i)));
+  /* الهيكل بيتعرض فورًا، والقايمة بتتكمّل بعد ما البيانات توصل */
+  const grid = el('div', 'sh-grid is-loading');
+  grid.appendChild(skeletonGrid(6));
   page.appendChild(grid);
   app.replaceChildren(page);
   window.scrollTo({ top: 0 });
+
+  const data = await getNasheed();
+  if (view.type !== 'nasheed') return;
+  const list = ((data && data.munshids) || []).filter((m) => (m.tracks || []).length);
+  grid.classList.remove('is-loading');
+  if (!list.length) {
+    page.appendChild(el('p', 'sr-note', 'مفيش أناشيد متاحة دلوقتي.'));
+    grid.remove();
+    return;
+  }
+  grid.replaceChildren();
+  list.forEach((m, i) => grid.appendChild(munshidCard(m, i)));
 }
 
 async function renderMunshid(id) {
@@ -3439,6 +3468,109 @@ document.addEventListener('click', (e) => {
 
 /* زرار التطبيق ثابت في الهيدر — مفيش نقل ولا إخفاء */
 
+
+/* ---------- الثيمات الخمسة ---------- */
+const SKINS = [
+  { k: 'navy', label: 'كحلي', dot: '#0b1220' },
+  { k: 'wine', label: 'نبيتي', dot: '#2a0c18' },
+  { k: 'emerald', label: 'أخضر زمردي', dot: '#0b2f27' },
+  { k: 'amethyst', label: 'بنفسجي', dot: '#201139' },
+  { k: 'charcoal', label: 'أسود فحمي', dot: '#16191c' },
+  { k: 'parchment', label: 'رَقّ فضي', dot: '#c9ced2' },
+  { k: 'olive', label: 'زيتي', dot: '#181e0f' },
+  { k: 'onyx', label: 'أسود خالص', dot: '#000000' },
+  { k: 'white', label: 'أبيض', dot: '#ffffff' },
+];
+function getSkin() {
+  try { return localStorage.getItem('mishkah.skin') || 'navy'; } catch (e) { return 'navy'; }
+}
+function applySkin(k) {
+  if (!k || k === 'navy') document.documentElement.removeAttribute('data-skin');
+  else document.documentElement.setAttribute('data-skin', k);
+  try { localStorage.setItem('mishkah.skin', k); } catch (e) {}
+  /* رَقّ ذهبي وضع فاتح، والباقي غامق */
+  const wantLight = k === 'parchment' || k === 'white';
+  if (typeof setTheme === 'function') setTheme(wantLight ? 'light' : 'dark', { manual: true });
+  else setTimeout(() => { if (typeof setTheme === 'function') setTheme(wantLight ? 'light' : 'dark', { manual: true }); }, 400);
+}
+function themeSheet() {
+  let sheet = document.getElementById('skin-sheet');
+  if (sheet) { sheet.hidden = false; paintSkinRows(sheet); return; }
+  sheet = el('div', 'skin-sheet');
+  sheet.id = 'skin-sheet';
+  const scrim = el('div', 'skin-scrim');
+  const card = el('div', 'skin-card');
+  card.appendChild(el('p', 'skin-title', 'لون الموقع'));
+  SKINS.forEach((sk) => {
+    const row = el('button', 'skin-row');
+    row.type = 'button';
+    row.dataset.skin = sk.k;
+    const dot = el('span', 'skin-dot');
+    dot.style.background = sk.dot;
+    row.appendChild(dot);
+    row.appendChild(el('span', 'skin-lb', sk.label));
+    row.appendChild(el('span', 'skin-check', '✓'));
+    row.addEventListener('click', () => {
+      applySkin(sk.k);
+      if (document.documentElement.getAttribute('data-theme') === 'light') setTheme('dark', { manual: true });
+      paintSkinRows(sheet);
+      setTimeout(() => { sheet.hidden = true; }, 220);
+    });
+    card.appendChild(row);
+  });
+  const dayRow = el('button', 'skin-row');
+  dayRow.type = 'button';
+  dayRow.dataset.skin = 'day';
+  const d2 = el('span', 'skin-dot');
+  d2.style.background = '#f2e9d5';
+  dayRow.appendChild(d2);
+  dayRow.appendChild(el('span', 'skin-lb', 'وضع نهاري (فاتح)'));
+  dayRow.appendChild(el('span', 'skin-check', '✓'));
+  dayRow.addEventListener('click', () => {
+    setTheme('light', { manual: true });
+    paintSkinRows(sheet);
+    setTimeout(() => { sheet.hidden = true; }, 220);
+  });
+  card.appendChild(dayRow);
+  scrim.addEventListener('click', () => { sheet.hidden = true; });
+  sheet.appendChild(scrim);
+  sheet.appendChild(card);
+  document.body.appendChild(sheet);
+  paintSkinRows(sheet);
+}
+function paintSkinRows(sheet) {
+  const cur = getSkin();
+  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+  sheet.querySelectorAll('.skin-row').forEach((r) => {
+    const k = r.dataset.skin;
+    const on = k === 'day' ? isLight : (!isLight && k === cur);
+    r.classList.toggle('is-on', on);
+    const c = r.querySelector('.skin-check');
+    if (c) c.style.visibility = on ? 'visible' : 'hidden';
+  });
+}
+window.__openThemeSheet = themeSheet;
+window.__applySkin = applySkin;
+applySkin(getSkin());
+/* زرار الثيم في الهيدر: خفيف وبيبان بالضغط */
+(function themeBtnGhost() {
+  const btn = document.getElementById('theme-toggle');
+  if (!btn) return;
+  let t = null;
+  const show = () => { btn.classList.add('is-shown'); if (t) { clearTimeout(t); t = null; } };
+  const hide = () => { if (t) clearTimeout(t); t = setTimeout(() => btn.classList.remove('is-shown'), 700); };
+  ['pointerdown', 'touchstart', 'mousedown'].forEach((ev) => btn.addEventListener(ev, show, { passive: true }));
+  ['pointerup', 'pointercancel', 'touchend', 'mouseup'].forEach((ev) => btn.addEventListener(ev, hide, { passive: true }));
+  btn.addEventListener('click', (e) => {
+    e.preventDefault(); e.stopPropagation(); show(); hide();
+    /* كل ضغطة تنقّل للون اللي بعده وتلف على الخمسة */
+    const order = SKINS.map((x) => x.k);
+    const next = order[(order.indexOf(getSkin()) + 1) % order.length];
+    applySkin(next);
+    btn.setAttribute('aria-label', 'تغيير الألوان');
+  }, true);
+})();
+
 /* ---------- شريط التنقل السفلي العائم ---------- */
 (function bottomNav() {
   const I = {
@@ -3487,7 +3619,7 @@ document.addEventListener('click', (e) => {
   }
 
   const nav = document.createElement('nav');
-  nav.className = 'bnav' + (items.length === 1 ? ' bnav-solo' : '');
+  nav.className = 'bnav' + (items.length === 1 ? ' bnav-solo' : '') + ' bnav-ghost';
   nav.setAttribute('aria-label', 'تنقل سريع');
   items.forEach((it) => {
     const a = document.createElement('a');
@@ -3530,8 +3662,25 @@ document.addEventListener('click', (e) => {
     nav.querySelectorAll('.bnav-item').forEach((a) => a.classList.toggle('is-on', a.dataset.key === on));
   }
 
+  /* زرار الرئيسية العايم: شفاف على طول، وبيبان بس وقت اللمس/الضغط */
+  let ghostT = null;
+  const ghostShow = () => { nav.classList.add('is-shown'); if (ghostT) { clearTimeout(ghostT); ghostT = null; } };
+  const ghostHide = () => {
+    if (ghostT) clearTimeout(ghostT);
+    ghostT = setTimeout(() => nav.classList.remove('is-shown'), 700);
+  };
+  ['pointerdown', 'touchstart', 'mousedown'].forEach((ev) => nav.addEventListener(ev, ghostShow, { passive: true }));
+  ['pointerup', 'pointercancel', 'pointerleave', 'touchend', 'touchcancel', 'mouseup'].forEach((ev) => nav.addEventListener(ev, ghostHide, { passive: true }));
+  nav.addEventListener('click', () => { ghostShow(); ghostHide(); });
+  nav.addEventListener('focusin', ghostShow);
+  nav.addEventListener('focusout', ghostHide);
+
   document.body.appendChild(nav);
   document.body.appendChild(sheet);
   window.addEventListener('hashchange', () => { closeSheet(); paint(); });
   paint();
 })();
+
+/* شغّل التحميل المسبق بعد ما الصفحة تخلص تحميل */
+if (document.readyState === 'complete') setTimeout(prefetchBigLists, 1200);
+else window.addEventListener('load', function () { setTimeout(prefetchBigLists, 1200); });
