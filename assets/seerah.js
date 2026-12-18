@@ -409,23 +409,6 @@ async function renderSeerahVideo() {
     app.replaceChildren(page);
     return;
   }
-  const top = el('div', 'sr-vid-top');
-  const play = el('button', 'btn small', 'شغّل السلسلة من الأول');
-  play.type = 'button';
-  play.addEventListener('click', () => {
-    if (typeof window.openClipPlayer === 'function') {
-      const it = data.items[0];
-      window.openClipPlayer({ t: it.t, k: 'yt', id: it.id, u: it.u, d: 0 });
-    }
-  });
-  top.appendChild(play);
-  const pl = el('a', 'btn small sr-vid-pl', 'المسلسل كامل على يوتيوب');
-  pl.href = data.playlist;
-  pl.target = '_blank';
-  pl.rel = 'noopener';
-  top.appendChild(pl);
-  page.appendChild(top);
-
   listenCss();
   const list = el('div', 'sr-vid-list');
   data.items.forEach((it) => {
