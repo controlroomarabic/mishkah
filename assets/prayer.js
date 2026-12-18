@@ -45,6 +45,7 @@
   const DAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const isEn = () => !!(window.LANG && window.LANG.isEn && window.LANG.isEn());
 
+  window.hijriText = (d) => hijriText(d);
   function hijriText(d) {
     const h = hijri(d);
     if (isEn()) return `${ar(h.day)} ${HIJRI_MONTHS_EN[h.month - 1]} ${ar(h.year)} AH`;
@@ -78,6 +79,7 @@
     return p;
   }
 
+  window.__prayerTimesFor = (lat, lon, date) => timesFor(lat, lon, date);
   function timesFor(lat, lon, date) {
     const d = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0);
     return new adhan.PrayerTimes(new adhan.Coordinates(lat, lon), d, params());
@@ -92,6 +94,50 @@
     ['isha', 'العشاء'],
   ];
 
+  /* يوم الجمعة: الظهر بيتكتب «الظهر (الجمعة)» — باقي الأيام و باقي الصلوات زي ما هي */
+  function isFridayToday() { return new Date().getDay() === 5; }
+  function dhuhrLabel(k, label) { return (k === 'dhuhr' && isFridayToday()) ? 'الظهر (الجمعة)' : label; }
+
+  /* ---------- سنن الجمعة: ملخّص عملي مع مصدر كل بند ---------- */
+  const FRIDAY_SUNAN = [
+    ['الغُسل', 'اغتسل يوم الجمعة قبل ما تخرج.', 'البخاري ٨٧٧ · مسلم ٨٤٦: «إذا جاء أحدكم الجمعة فليغتسل».'],
+    ['التنظيف والطيب والسواك', 'تطهّر وتنظّف، وادهن أو تطيّب من طيب بيتك، وسوّك.', 'مسلم ٨٥٧: «لا يغتسل رجل يوم الجمعة ويتطهّر ما استطاع من طهر، ويدهن من دهنه أو يمس من طيب بيته… غُفر له ما بينه وبين الجمعة الأخرى».'],
+    ['أحسن الثياب', 'البس أحسن هدومك للجمعة، مش هدوم الشغل العادية.', 'أبو داود ١٠٧٨ · ابن ماجه ١٠٩٦: «ما على أحدكم إن وجد سعة أن يتخذ ثوبين ليوم الجمعة سوى ثوبي مهنته» — صحّحه الألباني.'],
+    ['التبكير للمسجد', 'روّح بدري، وامشي بهدوء، ومتخطّيش رقاب الناس.', 'البخاري ٨٨١ · مسلم ٨٥٠: «من راح في الساعة الأولى فكأنما قرّب قربانًا…».'],
+    ['ركعتان قبل ما تقعد', 'لو دخلت والإمام بيخطب، صلّ ركعتين خفيفتين ثم اقعد وأنصت.', 'مسلم ٨٧٥: «إذا جاء أحدكم يوم الجمعة والإمام يخطب فليصلِّ ركعتين وليتجوّز فيهما».'],
+    ['الصلاة على النبي ﷺ', 'أكتر من الصلاة عليه ﷺ في يوم الجمعة.', 'أبو داود ١٠٤٧ · ابن ماجه ١٠٨٥: «إن من أفضل أيامكم يوم الجمعة، فأكثروا عليّ من الصلاة فيه» — حسّنه الألباني.'],
+    ['سورة الكهف', 'اقرأ سورة الكهف في يوم الجمعة.', 'الحاكم ٢/٣٦٨ والبيهقي: «من قرأ سورة الكهف يوم الجمعة أضاء له من النور ما بين الجمعتين» — صحّحه الألباني في صحيح الترغيب ٧٣٦.'],
+    ['ساعة الإجابة', 'آخر ساعة قبل المغرب (بعد العصر): أكثر من الدعاء لنفسك ووالديك والمسلمين.', 'البخاري ٩٣٥ · مسلم ٨٥٢: «فيها ساعة لا يوافقها عبد مسلم يسأل الله شيئًا إلا أعطاه إياه» — والوقت في أبي داود ١٠٤٨ والترمذي ٤٨٩: «آخر ساعة بعد العصر».'],
+  ];
+
+  function fridaySunanSheet() {
+    const sheet = el('div', 'sheet');
+    const panel = el('div', 'sheet-panel fs-panel');
+    const head = el('div', 'sheet-head');
+    head.appendChild(el('span', 'sheet-where', 'سنن الجمعة'));
+    const close = el('button', 'sheet-close', '✕');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'إغلاق');
+    close.addEventListener('click', () => sheet.remove());
+    head.appendChild(close);
+    panel.appendChild(head);
+    const list = el('div', 'fs-list');
+    FRIDAY_SUNAN.forEach(([t, x, src], i) => {
+      const row = el('div', 'fs-item');
+      row.appendChild(el('span', 'fs-n', toAr(i + 1)));
+      const body = el('div', 'fs-body');
+      body.appendChild(el('span', 'fs-t', t));
+      body.appendChild(el('span', 'fs-x', x));
+      body.appendChild(el('span', 'fs-src', src));
+      row.appendChild(body);
+      list.appendChild(row);
+    });
+    panel.appendChild(list);
+    sheet.appendChild(panel);
+    sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.remove(); });
+    document.body.appendChild(sheet);
+  }
+
   function offsetText() {
     try {
       const parts = new Intl.DateTimeFormat('en', { timeZone: DEVICE_TZ, timeZoneName: 'shortOffset' }).formatToParts(new Date());
@@ -105,6 +151,7 @@
   const LOC_KEY = 'quran.loc.v1';
   const PLACE_KEY = 'quran.place.v1';
 
+  window.__savedLoc = () => savedLoc();
   function savedLoc() {
     const v = store.get(LOC_KEY, null);
     return v && typeof v.lat === 'number' && typeof v.lon === 'number' ? v : null;
@@ -469,7 +516,7 @@
 
     const nextLine = el('p', 'pt-alerts-next');
     nextLine.append('الصلاة القادمة — ');
-    nextLine.appendChild(el('span', 'pt-alerts-next-name', next ? next.label : 'الفجر'));
+    nextLine.appendChild(el('span', 'pt-alerts-next-name', next ? dhuhrLabel(next.k, next.label) : 'الفجر'));
     box.appendChild(nextLine);
 
     const pattern = el('div', 'pt-alerts-pattern');
@@ -585,8 +632,14 @@
         const mm = mins % 60;
         const left = hh ? `بعد ${ar(hh)} ساعة و${ar(mm)} دقيقة` : `بعد ${ar(mm)} دقيقة`;
         box.appendChild(el('span', 'pt-next-label', 'الصلاة القادمة'));
-        box.appendChild(el('span', 'pt-next-name', `${next.label} · ${fmtTime(next.d)}`));
+        box.appendChild(el('span', 'pt-next-name', `${dhuhrLabel(next.k, next.label)} · ${fmtTime(next.d)}`));
         box.appendChild(el('span', 'pt-next-left', left));
+        if (isFridayToday()) {
+          const sun = el('button', 'pt-sunan-btn', 'سنن الجمعة');
+          sun.type = 'button';
+          sun.addEventListener('click', (e) => { e.stopPropagation(); fridaySunanSheet(); });
+          box.appendChild(sun);
+        }
         panels.times.appendChild(box);
       }
 
@@ -595,7 +648,7 @@
       PRAYERS.forEach(([k, label]) => {
         const row = el('div', 'pt-row' + (next && next.k === k ? ' is-next' : '') + (k === 'sunrise' ? ' is-sun' : ''));
         row.dataset.k = k;
-        const nameEl = el('span', 'pt-name', label);
+        const nameEl = el('span', 'pt-name', dhuhrLabel(k, label));
         if (next && next.k === k) nameEl.appendChild(el('span', 'pt-dot pt-dot-row'));
         row.appendChild(nameEl);
         row.appendChild(el('span', 'pt-time', fmtTime(pt[k])));
@@ -1020,7 +1073,7 @@
     [['fajr', 'الفجر'], ['dhuhr', 'الظهر'], ['asr', 'العصر'], ['maghrib', 'المغرب'], ['isha', 'العشاء']].forEach(([k, label]) => {
       const c = el('span', 'hp-cell' + (next && next.label === label ? ' is-next' : ''));
       c.dataset.k = k;
-      c.appendChild(el('span', 'hp-name', label));
+      c.appendChild(el('span', 'hp-name', dhuhrLabel(k, label)));
       c.appendChild(el('span', 'hp-time', fmtTime(pt[k])));
       row.appendChild(c);
     });
@@ -1209,6 +1262,319 @@
 
 
 
+  /* ---------- صفحة رمضان: الإمساك والإفطار ---------- */
+  function ramadanTargetYear() {
+    const h = hijri(new Date());
+    return h.month <= 9 ? h.year : h.year + 1;
+  }
+
+  /* خير رمضان: أعمال وأبواب أجر ثابتة بأسانيدها */
+  const RAMADAN_KHAYR = [
+    ['الصيام إيمانًا واحتسابًا', 'البخاري ٣٨ · مسلم ٧٦٠: «من صام رمضان إيمانًا واحتسابًا غُفر له ما تقدم من ذنبه».'],
+    ['قيام رمضان', 'البخاري ٣٧ · مسلم ٧٥٩: «من قام رمضان إيمانًا واحتسابًا غُفر له ما تقدم من ذنبه».'],
+    ['ليلة القدر', 'البخاري ٣٥ · مسلم ٧٦٠: «من قام ليلة القدر إيمانًا واحتسابًا غُفر له ما تقدم من ذنبه».'],
+    ['السحور', 'البخاري ١٩٢٣ · مسلم ١٠٩٥: «تسحّروا فإن في السحور بركة».'],
+    ['تفطير صائم', 'الترمذي ٨٠٧ · ابن ماجه ١٧٤٦: «من فطّر صائمًا كان له مثل أجره» — صححه الألباني.'],
+    ['دعوة الصائم', 'الترمذي ٢٥٢٦: «ثلاثة لا تُرد دعوتهم: الصائم حتى يفطر، والإمام العادل، ودعوة المظلوم».'],
+    ['الجود والقرآن', 'البخاري ٦ · مسلم ٢٣٠٨: «كان أجود الناس، وكان أجود ما يكون في رمضان»، وكان يدارس القرآن.'],
+    ['العمرة في رمضان', 'البخاري ١٧٨٢ · مسلم ١٢٥٦: «عمرة في رمضان تعدل حجة».'],
+  ];
+
+  /* مقتطفات عن رمضان: فضل الشهر + إزاي تستغل يومك (روابط يوتيوب متحققة بالعنوان والقناة) */
+  const RAMADAN_CLIPS = [
+    { grp: 'فضل رمضان', t: 'فضل الصيام في ١٢ دقيقة', ch: 'د. محمد حسان · قناة الرحمة', id: 'TlqBLPVIGpA', d: 772 },
+    { grp: 'فضل رمضان', t: 'أهم سبعة أشياء تتغير فينا في رمضان', ch: 'د. رمضان عبد الرازق', id: 'brtMYZh9jQo', d: 796 },
+    { grp: 'فضل رمضان', t: 'لا تحرم نفسك من خيرات رمضان', ch: 'الشيخ عبدالرزاق البدر', id: '0CePCme9VzU', d: 0 },
+    { grp: 'استغلال اليوم', t: 'هذا أفضل برنامج في رمضان', ch: 'د. راغب السرجاني', id: 'oLH6ns2L7-w', d: 619 },
+    { grp: 'استغلال اليوم', t: 'جدول عملي لاغتنام رمضان', ch: 'الشيخ نواف السالم', id: 'Tp2catYfmIA', d: 751 },
+    { grp: 'استغلال اليوم', t: 'خطة رمضانية عملية', ch: 'عبدالرحمن ذاكر الهاشمي', id: 'TxgjCuBmvfM', d: 0 },
+  ];
+
+  function ramadanClipsNode() {
+    const box = el('div', 'ram-clips');
+    ['فضل رمضان', 'استغلال اليوم'].forEach((grp) => {
+      box.appendChild(el('p', 'ram-clips-grp', grp));
+      RAMADAN_CLIPS.filter((c) => c.grp === grp).forEach((c) => {
+        const row = el('button', 'ram-clip');
+        row.type = 'button';
+        row.appendChild(el('span', 'ram-clip-play', '▶'));
+        const mid = el('span', 'ram-clip-mid');
+        mid.appendChild(el('span', 'ram-clip-t', c.t));
+        mid.appendChild(el('span', 'ram-clip-ch', c.ch));
+        row.appendChild(mid);
+        if (c.d) row.appendChild(el('span', 'ram-clip-d', clipDur(c.d)));
+        row.addEventListener('click', () => {
+          if (typeof window.openClipPlayer === 'function') {
+            window.openClipPlayer({ t: c.t, k: 'yt', id: c.id, u: 'https://www.youtube.com/watch?v=' + c.id, d: c.d });
+          } else {
+            window.open('https://www.youtube.com/watch?v=' + c.id, '_blank', 'noopener');
+          }
+        });
+        box.appendChild(row);
+      });
+    });
+    return box;
+  }
+
+  function ramSheet(title, node) {
+    const sheet = el('div', 'sheet');
+    const panel = el('div', 'sheet-panel fs-panel ram-sheet-panel');
+    const head = el('div', 'sheet-head');
+    head.appendChild(el('span', 'sheet-where', title));
+    const close = el('button', 'sheet-close', '✕');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'إغلاق');
+    close.addEventListener('click', () => sheet.remove());
+    head.appendChild(close);
+    panel.appendChild(head);
+    const body = el('div', 'ram-sheet-body');
+    body.appendChild(node);
+    panel.appendChild(body);
+    sheet.appendChild(panel);
+    sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.remove(); });
+    document.body.appendChild(sheet);
+  }
+
+  /* استعد لرمضان: شعبان والاستعداد على مدار السنة */
+  const READY_SHBAN = [
+    ['الصيام', 'أكثِر من صيام شعبان، وكان ﷺ يكثر الصيام فيه.', 'البخاري ١٩٦٩ · مسلم ١١٥٦'],
+    ['قضاء الفوائت', 'اقضِ اللي عليك من رمضان الفايت قبل ما يدخل الشهر؛ عائشة كانت لا تقضي إلا في شعبان.', 'البخاري ١٩٥٠ · مسلم ١١٤٦'],
+    ['القرآن', 'كبّر وردك شوية كل أسبوع، وشعبان شهر يغفل عنه الناس.', 'النسائي ٢٣٥٧'],
+    ['القيام', 'صلّ ركعتين زيادة بالليل، وعوّد نفسك على القيام قبل ما ييجي رمضان.'],
+    ['الدعاء', '«اللهم بلّغنا رمضان» — كان السلف بيدعوا بيه قبله بشهور.'],
+    ['تقليل الأكل', 'قلّل الأكل شوية بالنهار، عشان جسمك يستقبل الصيام من غير تعب.'],
+  ];
+  const READY_YEAR = [
+    ['ورد قرآن ثابت', 'صفحة كل يوم أو صفحتين، أحسن من ختمة مرة في السنة وبعدها انقطاع.'],
+    ['صيام التطوع', 'الاثنين والخميس، والأيام البيض ١٣ و١٤ و١٥.', 'الترمذي ٧٤٧ · النسائي ٢٤٣٣'],
+    ['الصلوات في وقتها', '«أحب الأعمال إلى الله الصلاة على وقتها».', 'البخاري ٥٢٧'],
+    ['صدقة صغيرة دايمة', 'مبلغ بسيط كل شهر، أحبّ الأعمال إلى الله أدومها.', 'مسلم ٧٨٣'],
+    ['صلة الرحم', 'زيارة أو مكالمة أسبوعية، والرحم متعلقة بالعرش.', 'البخاري ٥٩٨٥'],
+    ['استغفار دايم', '«كل ابن آدم خطّاء وخير الخطّائين التوابون».', 'الترمذي ٢٤٩٩'],
+  ];
+
+  function readyNode() {
+    const box = el('div', 'rt-box');
+    const block = (title, items) => {
+      box.appendChild(el('p', 'rt-h', title));
+      const wrap = el('div', 'ram-khayr');
+      items.forEach(([t, x, src]) => {
+        const row = el('div', 'ram-khayr-row');
+        row.appendChild(el('span', 'ram-khayr-t', t));
+        row.appendChild(el('span', 'ram-khayr-src', x));
+        if (src) row.appendChild(el('span', 'ram-khayr-src', src));
+        wrap.appendChild(row);
+      });
+      box.appendChild(wrap);
+    };
+    block('شعبان — التهيئة القريبة', READY_SHBAN);
+    block('طول السنة — استعداد دايم', READY_YEAR);
+    return box;
+  }
+
+  function renderRamadanPage() {
+    const now = new Date();
+    const year = ramadanTargetYear();
+    document.title = 'رمضان — مشكاة';
+    const page = el('div', 'page ram-page');
+    page.appendChild(sectionHead('رمضان', hijriText(now), '#/'));
+
+    const loc = savedLoc();
+    if (!loc) {
+      locationCard(page, {
+        message: 'مواقيت الإمساك والإفطار بتتحسب لمكانك.',
+        button: 'استخدم موقعي',
+        onLocated: () => renderRamadanPage(),
+      });
+      app.replaceChildren(page);
+      window.scrollTo({ top: 0 });
+      return;
+    }
+
+    page.appendChild(el('p', 'pt-date',
+      `${loc.place || 'موقعك الحالي'} · ${coordsText(loc.lat, loc.lon)} · ${DEVICE_TZ} · ${offsetText()}`));
+
+    /* الإمساك والإفطار النهارده */
+    const cache = {};
+    const dayTimes = (d) => {
+      const k = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+      if (!cache[k]) cache[k] = timesFor(loc.lat, loc.lon, d);
+      return cache[k];
+    };
+    const pt = dayTimes(now);
+    const hero = el('div', 'ram-hero');
+    [['الإمساك', pt.fajr], ['الإفطار', pt.maghrib]].forEach(([lb, d]) => {
+      const cell = el('div', 'ram-hero-cell');
+      cell.appendChild(el('span', 'ram-hero-lb', lb));
+      cell.appendChild(el('span', 'ram-hero-t', fmtTime(d)));
+      hero.appendChild(cell);
+    });
+    page.appendChild(hero);
+
+    const cd = el('p', 'ram-cd');
+    page.appendChild(cd);
+    const tick = () => {
+      const t = new Date();
+      const a = dayTimes(t);
+      const tmr = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1);
+      const b = dayTimes(tmr);
+      let lb;
+      let at;
+      if (t < a.fajr) { lb = 'على الإمساك'; at = a.fajr; }
+      else if (t < a.maghrib) { lb = 'على الإفطار'; at = a.maghrib; }
+      else { lb = 'على إمساك بكرة'; at = b.fajr; }
+      const ms = Math.max(0, at - t);
+      const hh = Math.floor(ms / 3600000);
+      const mm = Math.floor((ms % 3600000) / 60000);
+      const ss = Math.floor((ms % 60000) / 1000);
+      cd.textContent = `باقي ${ar(hh)}:${ar(String(mm).padStart(2, '0'))}:${ar(String(ss).padStart(2, '0'))} ${lb}`;
+    };
+    tick();
+    const timer = setInterval(() => {
+      if (!document.body.contains(cd)) { clearInterval(timer); return; }
+      tick();
+    }, 1000);
+
+    const todayH = hijri(now);
+
+    /* ---------- كروت رمضان: كل قسم كارت لوحده ببانره ---------- */
+    const rows = imsakiyaRows(loc, year);
+
+    const khayrNode = () => {
+      const box = el('div', 'ram-khayr');
+      RAMADAN_KHAYR.forEach(([t, src]) => {
+        const row = el('div', 'ram-khayr-row');
+        row.appendChild(el('span', 'ram-khayr-t', t));
+        row.appendChild(el('span', 'ram-khayr-src', src));
+        box.appendChild(row);
+      });
+      return box;
+    };
+
+    const prevPt = timesFor(loc.lat, loc.lon, new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+    const nightLen = pt.fajr.getTime() - prevPt.maghrib.getTime();
+    const lastThird = new Date(pt.fajr.getTime() - nightLen / 3);
+    /* يوم رمضان كامل من السحور للتهجّد — مواقيت + ورد + أذكار + أدعية */
+    const min = (d, m) => new Date(d.getTime() + m * 60000);
+    const inRam = todayH.month === 9;
+    const wnum = inRam ? todayH.day : 1;
+    const pagesPerDay = Math.ceil(604 / (rows.length || 30));   /* ٦٠٤ صفحة ÷ أيام رمضان */
+    const p1 = Math.floor(pagesPerDay / 2);
+    const p2 = pagesPerDay - p1;
+    const daySteps = [
+      { type: 'ورد', title: 'السحور', at: min(pt.fajr, -1), t: `قبل ${fmtTime(pt.fajr)}`,
+        x: 'تسحّر ولو بلقمات، واستغفر وأنت ساحر.', src: 'البخاري ١٩٢٣ · مسلم ١٠٩٥' },
+      { type: 'صلاة', title: 'الفجر', at: pt.fajr, t: fmtTime(pt.fajr),
+        x: 'الفجر في وقته، وبعده أذكار الصباح.' },
+      { type: 'ورد', title: 'بعد الفجر', at: min(pt.fajr, 25), t: fmtTime(min(pt.fajr, 25)),
+        x: `ورد القرآن الأول — ${ar(p1)} صفحات.` },
+      { type: 'صلاة', title: 'الشروق', at: pt.sunrise, t: fmtTime(pt.sunrise),
+        x: 'ركعتا الضحى بعد الشروق بربع ساعة.' },
+      { type: 'ورد', title: 'الضحى', at: min(pt.sunrise, 20), t: fmtTime(min(pt.sunrise, 20)),
+        x: `ورد القرآن الثاني — ${ar(p2)} صفحة، وتكمل الجزء ${ar(wnum)}.` },
+      { type: 'أذكار', title: 'الظهر', at: pt.dhuhr, t: fmtTime(pt.dhuhr),
+        x: 'الظهر، وبعده أذكار ما بعد الصلاة وقيلولة.' },
+      { type: 'أذكار', title: 'العصر', at: pt.asr, t: fmtTime(pt.asr),
+        x: 'أذكار المساء، و١٠٠ استغفار، وساعة دعاء قبل المغرب.' },
+      { type: 'دعاء', title: 'قبل الإفطار', at: min(pt.maghrib, -20), t: fmtTime(min(pt.maghrib, -20)),
+        x: 'دعوة الصائم لا تُرد، فأكثر من الدعاء.', src: 'الترمذي ٢٥٢٦' },
+      { type: 'دعاء', title: 'الإفطار', at: pt.maghrib, t: fmtTime(pt.maghrib),
+        x: 'عجّل الفطر، وادعُ عند فطرك.', src: 'البخاري ١٩٥٧ · مسلم ١٠٩٨' },
+      { type: 'صلاة', title: 'العشاء', at: pt.isha, t: fmtTime(pt.isha),
+        x: 'العشاء، وبعدها أذكار النوم.' },
+      { type: 'صلاة', title: 'التراويح', at: min(pt.isha, 30), t: fmtTime(min(pt.isha, 30)),
+        x: 'قيام رمضان إيمانًا واحتسابًا.', src: 'البخاري ٣٧ · مسلم ٧٥٩' },
+      { type: 'دعاء', title: 'الثلث الأخير', at: lastThird, t: fmtTime(lastThird),
+        x: 'تهجّد واستغفار ودعاء قبل الفجر.', src: 'البخاري ١١٤٥ · مسلم ٧٥٨' },
+    ];
+    let nextAt = -1;
+    daySteps.forEach((st, i) => { if (nextAt < 0 && st.at > now) nextAt = i; });
+
+    const dayNode = () => {
+      const box = el('div', 'ram-day');
+      box.appendChild(el('p', 'ram-day-sum',
+        `القرآن: ${ar(pagesPerDay)} صفحة كل يوم (٦٠٤ ÷ ${ar(rows.length || 30)}) · أذكار الصباح والمساء · ١٠٠ استغفار · دعاء قبل الإفطار وآخر الليل`));
+      daySteps.forEach((st, i) => {
+        const row = el('div', 'ram-day-row' + (i === nextAt ? ' is-next' : ''));
+        const main = el('div', 'ram-day-main');
+        main.appendChild(el('span', 'ram-day-chip', st.type));
+        main.appendChild(el('span', 'ram-day-lb', st.title));
+        row.appendChild(main);
+        row.appendChild(el('span', 'ram-day-t', st.t));
+        row.appendChild(el('span', 'ram-day-x', st.x));
+        if (st.src) row.appendChild(el('span', 'ram-day-src', st.src));
+        box.appendChild(row);
+      });
+      return box;
+    };
+
+    const tiles = el('div', 'ram-tiles');
+    const mkTile = (title, banner, summary, onClick) => {
+      const isBtn = typeof onClick === 'function';
+      const c = el(isBtn ? 'button' : 'a', 'ram-tile');
+      if (isBtn) c.type = 'button'; else c.href = '#/imsakiya';
+      const im = document.createElement('img');
+      im.className = 'ram-tile-img';
+      im.src = banner;
+      im.alt = '';
+      im.loading = 'lazy';
+      c.appendChild(im);
+      c.appendChild(el('span', 'ram-tile-name', title));
+      c.appendChild(el('span', 'ram-tile-sub', summary));
+      if (isBtn) c.addEventListener('click', onClick);
+      tiles.appendChild(c);
+    };
+    mkTile('خير رمضان', 'assets/banners/subj-ram-khayr.svg', `${ar(RAMADAN_KHAYR.length)} أبواب أجر · ${ar(RAMADAN_CLIPS.length)} مقتطفات`, () => {
+      const wrap = el('div', 'ram-khayr-wrap');
+      wrap.appendChild(ramadanClipsNode());
+      wrap.appendChild(khayrNode());
+      ramSheet('خير رمضان', wrap);
+    });
+    mkTile('يومك في رمضان', 'assets/banners/subj-ram-day.svg', nextAt > -1 ? `${daySteps[nextAt].title} ${daySteps[nextAt].t}` : 'من السحور للتهجّد', () => ramSheet('يومك في رمضان', dayNode()));
+    mkTile('استعد لرمضان', 'assets/banners/subj-ram-ready.svg', 'شعبان · وطول السنة', () => ramSheet('استعد لرمضان', readyNode()));
+    page.appendChild(tiles);
+
+    /* أدوات رمضان: الختمة · الأحكام · العشر الأواخر · الزكاة · بطاقة المشاركة */
+    if (window.RAM_TOOLS && window.RAM_TOOLS.length) {
+      page.appendChild(el('h2', 'ram-h2', 'أدوات رمضان'));
+      const tools = el('div', 'ram-tools');
+      window.RAM_TOOLS.forEach((t) => {
+        const isLink = !!t.href;
+        const b = el(isLink ? 'a' : 'button', 'ram-tool');
+        if (isLink) b.href = t.href; else b.type = 'button';
+        const im = document.createElement('img');
+        im.className = 'ram-tool-img';
+        im.src = t.banner;
+        im.alt = '';
+        im.loading = 'lazy';
+        b.appendChild(im);
+        b.appendChild(el('span', 'ram-tool-name', t.title));
+        b.appendChild(el('span', 'ram-tool-sub', t.sub));
+        if (!isLink) {
+          b.addEventListener('click', () => {
+            try {
+              ramSheet(t.title, t.build());
+            } catch (err) {
+              ramSheet(t.title, el('p', 'dl-note', 'حصل خطأ في تحميل الأداة.'));
+            }
+          });
+        }
+        tools.appendChild(b);
+      });
+      page.appendChild(tools);
+    }
+
+    /* جدول الإمساكية الكامل في صفحة الإمساكية بس، والكارت فوق هو الباب الوحيد */
+
+    const note = el('div', 'pt-method');
+    note.appendChild(el('p', 'pt-method-line',
+      'الحساب: الهيئة المصرية العامة للمسح (الفجر ١٩٫٥°، العشاء ١٧٫٥°، العصر شافعي)، على إحداثياتك، وبتوقيت جهازك مع التوقيت الصيفي/الشتوي.'));
+    page.appendChild(note);
+
+    app.replaceChildren(page);
+    window.scrollTo({ top: 0 });
+  }
+
   /* ---------- وصل الصفحات بالراوتر ---------- */
 
   const baseRoute = typeof routeExtra === 'function' ? routeExtra : function () { return false; };
@@ -1221,6 +1587,10 @@
     }
     if (path === '/qibla' || path.startsWith('/qibla/')) {
       renderQiblaPage();
+      return true;
+    }
+    if (path === '/ramadan' || path.startsWith('/ramadan/')) {
+      renderRamadanPage();
       return true;
     }
     if (path === '/imsakiya' || path.startsWith('/imsakiya/')) {

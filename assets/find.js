@@ -3,7 +3,7 @@
   'use strict';
 
   var TYPES = [
-    ['ayah', 'قرآن'], ['surah', 'سور'], ['dhikr', 'أذكار'], ['clip', 'صوتيات'],
+    ['ayah', 'قرآن'], ['surah', 'سور'], ['section', 'أقسام'], ['dhikr', 'أذكار'], ['clip', 'صوتيات'],
     ['lesson', 'دروس'], ['nasheed', 'أناشيد'], ['seerah', 'سيرة'], ['nabi', 'أنبياء']
   ];
   var LABEL = {};
@@ -108,9 +108,46 @@
   }
 
   /* بحث واحد بيرجّع مجموعات بالنوع */
+  /* أقسام الموقع: تظهر في نتايج الشريط زي السور والآيات */
+  var SECTIONS = [
+    ['رمضان', '#/ramadan', 'صفحة الشهر · إمساكية وأدوات'],
+    ['مواقيت الصلاة', '#/prayer', 'المواقيت · الأذان · السنن'],
+    ['القبلة', '#/qibla', 'اتجاه القبلة'],
+    ['فهرس السور', '#/quran/read', 'كل سور القرآن'],
+    ['القرآن الكريم', '#/quran', 'قراءة واستماع'],
+    ['الإمساكية', '#/imsakiya', 'إمساك وإفطار رمضان'],
+    ['المسبحة', '#/tasbih', 'عدّاد التسبيح'],
+    ['الأذكار', '#/adhkar', 'أذكار الصباح والمساء'],
+    ['الأدعية', '#/duas', 'أدعية مأثورة'],
+    ['السيرة النبوية', '#/seerah', ''],
+    ['قصص الأنبياء', '#/anbiya', ''],
+    ['خطب ودروس', '#/lessons', ''],
+    ['أناشيد وابتهالات', '#/nasheed', ''],
+    ['مقتطفات إيمانية', '#/clips', ''],
+  ];
+
+  /* الأرقام: صفحة · جزء · سورة — من SURAH_PLACE (بداية كل سورة) */
+  function arDigitsToLatin(t) {
+    return String(t).replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); });
+  }
+  function placeForNumber(n) {
+    var place = window.SURAH_PLACE || null;
+    if (!place) return null;
+    var surahs = (window.meta && meta.surahs) || [];
+    var best = null;
+    for (var k in place) {
+      if (!Object.prototype.hasOwnProperty.call(place, k)) continue;
+      var p = place[k];
+      if (p[0] <= n && (!best || p[0] > place[best][0])) best = k;
+    }
+    if (!best) return null;
+    var nm = surahs[+best - 1] ? surahs[+best - 1].name : '';
+    return { n: +best, name: nm };
+  }
+
   async function find(q) {
     var term = norm(String(q || '').trim());
-    if (term.length < 2) return { term: term, total: 0, groups: {}, order: [] };
+    if (term.length < 2 && !/^[0-9]+$/.test(arDigitsToLatin(term).trim())) return { term: term, total: 0, groups: {}, order: [] };
     var d = await loadDocs();
     var ay = await loadAyat();
     var groups = {}, order = [], total = 0;
@@ -127,6 +164,32 @@
       if (ay[j][2].indexOf(term) !== -1) hits.push({ sn: ay[j][0], an: ay[j][1], text: ay[j][2] });
     }
     if (hits.length) { groups.ayah = hits; order.unshift('ayah'); total += hits.length; }
+
+    /* الأقسام */
+    var secs = [];
+    SECTIONS.forEach(function (x) {
+      if (norm(x[0]).indexOf(term) !== -1) secs.push({ t: 'section', title: x[0], sub: x[2], href: x[1], n: norm(x[0]) });
+    });
+    if (secs.length) { groups.section = secs; order.unshift('section'); total += secs.length; }
+
+    /* أرقام: صفحة أو جزء أو سورة */
+    var numTxt = arDigitsToLatin(String(q).trim()).replace(/[^0-9]/g, '');
+    if (numTxt && numTxt.length <= 3) {
+      var num = parseInt(numTxt, 10);
+      var nums = [];
+      var ph = placeForNumber(num);
+      if (ph && num <= 604) {
+        nums.push({ t: 'section', title: 'صفحة ' + toAr(num), sub: 'تبدأ في سورة ' + ph.name, href: '#/s/' + ph.n, n: '' });
+      }
+      if (num >= 1 && num <= 114 && window.meta && meta.surahs && meta.surahs[num - 1]) {
+        nums.push({ t: 'section', title: 'سورة ' + meta.surahs[num - 1].name, sub: 'السورة رقم ' + toAr(num), href: '#/s/' + num, n: '' });
+      }
+      if (nums.length) {
+        groups.section = nums.concat(groups.section || []);
+        if (order.indexOf('section') === -1) order.unshift('section');
+        total += nums.length;
+      }
+    }
     return { term: term, total: total, groups: groups, order: order };
   }
 
@@ -173,7 +236,7 @@
   function renderPanel(res, q) {
     if (!panel) return;
     panel.replaceChildren();
-    if (!q || q.trim().length < 2) { hidePanel(); return; }
+    if (!q || (q.trim().length < 2 && !/^[0-9\u0660-\u0669]+$/.test(q.trim()))) { hidePanel(); return; }
     var box = document.createElement('div');
     box.className = 'find-panel-in';
     if (!res.total) {
@@ -202,7 +265,7 @@
   function onType() {
     var q = input.value;
     clearTimeout(timer);
-    if (q.trim().length < 2) { hidePanel(); return; }
+    if (q.trim().length < 2 && !/^[0-9\u0660-\u0669]+$/.test(q.trim())) { hidePanel(); return; }
     var my = ++seq;
     if (panel) {
       panel.replaceChildren();
@@ -231,11 +294,9 @@
     input.placeholder = placeholder();
     input.addEventListener('input', onType);
     input.addEventListener('focus', function () { if (!input.value.trim()) hidePanel(); });
-    input.addEventListener('pointerdown', function () {
-      if (!input.value.trim() && location.hash.indexOf('#/find') !== 0) {
-        hidePanel();
-        location.hash = '#/find';
-      }
+    /* الدوسة على البار بتخلّي الكتابة جوّه البار نفسه — مش بتحوّل لصفحة البحث */
+    bar.addEventListener('pointerdown', function (ev) {
+      if (ev.target !== input) { ev.preventDefault(); input.focus(); }
     });
     input.addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter') {

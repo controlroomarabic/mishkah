@@ -6297,3 +6297,449 @@ html[data-skin='ivory'] :is(.subj-card,.big-card,.orn-card,.hub-tile,.sh-card,.s
   border-color: #cdbb95 !important;
   box-shadow: inset 0 1px 0 #ffffff, 0 8px 22px -16px rgba(90, 70, 30, .35) !important;
 }
+
+/* ===== سنن الجمعة: لينك في صف الظهر + لوحة المحتوى (670) ===== */
+.pt-sunan-link {
+  display: inline-flex; align-items: center; margin-inline-start: 8px;
+  padding: 3px 9px; border-radius: 999px; font-family: inherit; font-size: 11px; font-weight: 700;
+  background: color-mix(in srgb, var(--gold) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line));
+  color: var(--ink); cursor: pointer; vertical-align: middle;
+}
+.pt-sunan-link:active { background: color-mix(in srgb, var(--gold) 28%, transparent); }
+.pt-sunan-btn {
+  margin-top: 8px; display: inline-flex; align-items: center; justify-content: center;
+  padding: 8px 16px; border-radius: 999px; font-family: inherit; font-size: 12.5px; font-weight: 800;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--gold) 88%, #ffffff), var(--gold-soft));
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+  color: var(--paper); cursor: pointer;
+}
+.pt-sunan-btn:active { filter: brightness(1.06); }
+.fs-panel { max-height: 78vh; overflow: auto; }
+.fs-list { display: grid; gap: 8px; padding: 4px 2px 8px; }
+.fs-item { display: flex; gap: 9px; align-items: flex-start; padding: 9px 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.fs-n { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: var(--paper); background: var(--gold); }
+.fs-body { display: grid; gap: 2px; min-width: 0; }
+.fs-t { font-size: 13.5px; font-weight: 800; color: var(--ink); }
+.fs-x { font-size: 12.5px; line-height: 1.75; color: var(--ink-2); }
+.fs-src { font-size: 10.5px; line-height: 1.7; color: var(--muted); margin-top: 2px; }
+
+/* ===== ألوان أسماء الكروت: تباين مضمون محسوب على سطح كل ثيم (675) ===== */
+html[data-skin='bronze'] { --title-ink: #c5a15b !important; }
+html[data-skin='royal']  { --title-ink: #54c8e8 !important; }
+html[data-skin='violet'] { --title-ink: #ea87ba !important; }
+html[data-skin='teal']   { --title-ink: #e4ce95 !important; }
+html[data-skin='steel']  { --title-ink: #d9f0fa !important; }
+html[data-skin='garnet'] { --title-ink: #d26c80 !important; }
+html[data-skin='copper'] { --title-ink: #f07b2b !important; }
+html[data-skin='ivory']  { --title-ink: #7d6122 !important; }
+
+html:is([data-skin='bronze'],[data-skin='royal'],[data-skin='violet'],[data-skin='teal'],[data-skin='steel'],[data-skin='garnet'],[data-skin='copper'],[data-skin='ivory'])
+:is(.arc-name,.subj-name,.big-name,.hub-name,.sh-name,.sr-tile-title,.orn-card-name,.rc-card-name) {
+  color: var(--title-ink) !important;
+  background-image: linear-gradient(100deg,
+    currentColor 0%,
+    color-mix(in srgb, currentColor 72%, #ffffff) 50%,
+    currentColor 100%) !important;
+  -webkit-background-clip: text !important; background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  filter: none !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .45) !important;
+}
+/* العاجي: نص غامق على كارت أبيض، واللمعة أخفّ عشان التباين يفضل عالي */
+html[data-skin='ivory'] :is(.arc-name,.subj-name,.big-name,.hub-name,.sh-name,.sr-tile-title,.orn-card-name,.rc-card-name) {
+  background-image: linear-gradient(100deg,
+    currentColor 0%,
+    color-mix(in srgb, currentColor 88%, #ffffff) 50%,
+    currentColor 100%) !important;
+  text-shadow: none !important;
+}
+
+/* ===== كارت رمضان (677) ===== */
+.ramadan-card {
+  display: grid; justify-items: center; gap: 2px;
+  margin: 0 0 10px; padding: 12px 14px 14px;
+  border-radius: 14px; border: 1px solid color-mix(in srgb, var(--gold) 34%, var(--line));
+  background-image: linear-gradient(160deg, color-mix(in srgb, var(--surface) 90%, var(--primary)), var(--surface) 60%, color-mix(in srgb, var(--surface) 82%, var(--paper)));
+  text-align: center;
+}
+.rm-title { font-size: 15px; font-weight: 800; color: var(--title-ink, var(--gold)); }
+.rm-num { font-size: 34px; font-weight: 800; line-height: 1.15; color: var(--ink); font-variant-numeric: tabular-nums; }
+.rm-lb { font-size: 12.5px; color: var(--ink-2); }
+.rm-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+/* ===== كارت رمضان: بانر زي باقي الأقسام + عنوان عريض (681) ===== */
+.ramadan-card { padding: 0; margin: 0 0 10px; overflow: hidden; }
+.ramadan-card { display: flex; flex-direction: column; }
+.ramadan-card .subj-img {
+  order: 2; display: block; width: 100%; height: auto;
+  aspect-ratio: 320 / 120; object-fit: cover;
+}
+.ramadan-card .subj-name {
+  order: 1; font-size: 17px; font-weight: 800; letter-spacing: .3px;
+  padding: 11px 10px 7px !important;
+}
+.ramadan-card .rm-body { order: 3; display: grid; justify-items: center; gap: 2px; padding: 9px 10px 12px; }
+.ramadan-card .rm-count {
+  display: flex; align-items: baseline; justify-content: center; gap: 6px;
+  color: var(--gold); font-weight: 800;
+}
+.ramadan-card .rm-count .rm-num {
+  font-size: 22px; font-weight: 800; line-height: 1.2; color: inherit; font-variant-numeric: tabular-nums;
+}
+.ramadan-card .rm-count .rm-lb { font-size: 14.5px; font-weight: 800; color: inherit; }
+.ramadan-card .rm-sub { font-size: 10.5px; color: var(--muted); }
+
+/* ===== الرئيسية: صف الأربعة تحت الخمسة + تقليل الفراغ (682) ===== */
+.page.home > .subj-grid:first-of-type { margin-top: 2px; }
+.page.home .ramadan-card { margin: 6px 0 6px; }
+.page.home .subj-grid { margin: 2px 0 4px; }
+
+/* كارت رمضان بنفس سطح وحدود باقي الكروت، بدون أي لون خاص */
+.ramadan-card {
+  background: var(--surface) !important;
+  background-image: none !important;
+  border: 1px solid var(--line) !important;
+}
+.ramadan-card .subj-img { background: transparent !important; }
+html[data-theme='light'] .ramadan-card .rm-count { color: var(--gold) !important; }
+html[data-theme='light'] .ramadan-card .rm-sub { color: color-mix(in srgb, var(--gold) 62%, #ffffff) !important; }
+
+/* ===== صفحة رمضان: الإمساك والإفطار (686) ===== */
+.ram-hero { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 8px; }
+.ram-hero-cell {
+  display: grid; justify-items: center; gap: 4px;
+  padding: 12px 8px 13px; border-radius: 14px;
+  border: 1px solid var(--line); background: var(--surface);
+}
+.ram-hero-lb { font-size: 12.5px; color: var(--ink-2); }
+.ram-hero-t { font-size: 25px; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+.ram-cd { text-align: center; font-size: 14px; font-weight: 700; color: var(--ink-2); margin: 0 0 12px; }
+.ram-h2 { font-size: 15px; font-weight: 800; color: var(--title-ink, var(--gold)); margin: 6px 0 8px; }
+html[data-theme='light'] .ram-hero-t { color: var(--gold); }
+html[data-theme='light'] .ram-cd { color: color-mix(in srgb, var(--gold) 55%, #ffffff); }
+.ims-row.is-today { border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); background: color-mix(in srgb, var(--gold) 8%, transparent); }
+
+/* ===== تصغير كارت الصلاة في الرئيسية بنفس المحتوى (687) ===== */
+.page.home .pray-card { padding: 0 !important; }
+.page.home .pray-card .home-pray { padding: 8px 9px 0 !important; gap: 4px !important; }
+.page.home .pray-card .hp-title { font-size: 13px !important; line-height: 17px !important; }
+.page.home .pray-card .hp-place { font-size: 10px !important; }
+.page.home .pray-card .hp-row { gap: 4px !important; }
+.page.home .pray-card .hp-cell { padding: 4px 1px 6px !important; border-radius: 9px !important; gap: 0 !important; align-content: center !important; }
+.page.home .pray-card .hp-name { font-size: 9px !important; line-height: 12px !important; letter-spacing: -.2px !important; }
+.page.home .pray-card .hp-time { font-size: 10.5px !important; line-height: 13px !important; white-space: nowrap !important; letter-spacing: -.2px !important; }
+.page.home .pray-card .hp-foot { padding: 3px 0 2px !important; }
+.page.home .pray-card .hp-ims { font-size: 9.5px !important; }
+.page.home .pray-card .pray-arch { height: 58px !important; }
+.page.home .pray-card .big-txt { padding: 3px 10px 7px !important; }
+.page.home .pray-card .big-name { font-size: 14px !important; line-height: 20px !important; }
+.ram-page .ims-row { grid-template-columns: 34px 1fr 56px 56px; gap: 6px; padding: 8px 10px; }
+.ram-page .ims-d { font-size: 10.5px; line-height: 1.45; }
+.ram-page .ims-head { font-size: 10.5px; }
+.ram-page .ims-t { white-space: nowrap; }
+
+/* ===== تصغير كارت رمضان في الرئيسية (692) ===== */
+.page.home .ramadan-card .subj-img { width: calc(100% - 44px) !important; margin: 0 auto !important; }
+.page.home .ramadan-card .subj-name { font-size: 15.5px !important; padding: 8px 10px 5px !important; }
+.page.home .ramadan-card .rm-body { padding: 6px 10px 9px !important; gap: 1px !important; }
+.page.home .ramadan-card .rm-count { gap: 5px !important; }
+.page.home .ramadan-card .rm-count .rm-num { font-size: 19px !important; line-height: 1.15 !important; }
+.page.home .ramadan-card .rm-count .rm-lb { font-size: 13px !important; }
+.page.home .ramadan-card .rm-sub { font-size: 10px !important; }
+
+/* ===== كارت المسبحة: الاسم لينك يفتح الصفحة، والباقي بيعدّ (694) ===== */
+.subj-tasbih-live { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.subj-tasbih-live .subj-name-strip { text-decoration: none !important; cursor: pointer; }
+.subj-tasbih-live .misbaha-holder { cursor: pointer; }
+
+/* ===== صفحة رمضان: خير رمضان · يومك · الورد · الإمساكية (695) ===== */
+.ram-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 4px 12px; margin: 0 0 12px; }
+.ram-khayr-row { display: grid; gap: 3px; padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent); }
+.ram-khayr-row:last-child { border-bottom: 0; }
+.ram-khayr-t { font-size: 13px; font-weight: 800; color: var(--title-ink, var(--gold)); }
+.ram-khayr-src { font-size: 11px; line-height: 1.65; color: var(--ink-2); }
+.ram-day-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent); }
+.ram-day-row:last-child { border-bottom: 0; }
+.ram-day-row.is-next { background: color-mix(in srgb, var(--gold) 9%, transparent); border-radius: 9px; padding-inline: 8px; border-bottom-color: transparent; }
+.ram-day-lb { font-size: 12.5px; color: var(--ink-2); }
+.ram-day-row.is-next .ram-day-lb { color: var(--title-ink, var(--gold)); font-weight: 800; }
+.ram-day-t { font-size: 13px; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+.ram-ward-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-top: 6px; }
+.ram-ward-n { font-size: 15px; font-weight: 800; color: var(--title-ink, var(--gold)); }
+.ram-ward-p { font-size: 11.5px; color: var(--ink-2); }
+.ram-ward-bar { height: 6px; border-radius: 6px; background: color-mix(in srgb, var(--gold) 14%, transparent); margin: 9px 0 10px; overflow: hidden; }
+.ram-ward-fill { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold-soft), var(--gold)); border-radius: 6px; transition: width .3s; }
+.ram-ward-btn { width: 100%; }
+.ram-ward-btn.is-on { border-color: var(--gold) !important; color: var(--gold) !important; }
+.ram-ward-stat { margin: 7px 0 6px; text-align: center; font-size: 11px; color: var(--muted); }
+
+/* ===== شيل سطر الإمساك/الإفطار من كارت الصلاة في الرئيسية (696) ===== */
+.page.home .pray-card .hp-foot { display: none !important; }
+
+/* ===== كارت رمضان بنفس حجم كارت القرآن + كارت الصلاة أكبر (698) ===== */
+.page.home .ramadan-card .rm-head {
+  order: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  padding: 5px 12px 2px !important; width: 100%;
+}
+.page.home .ramadan-card .rm-head .subj-name { padding: 0 !important; font-size: 15px !important; }
+.page.home .ramadan-card .rm-count { gap: 4px !important; }
+.page.home .ramadan-card .rm-count .rm-num { font-size: 16px !important; }
+.page.home .ramadan-card .rm-count .rm-lb { font-size: 11.5px !important; }
+.page.home .ramadan-card .subj-img { width: 235px !important; height: 88px !important; margin: 0 auto !important; }
+.page.home .ramadan-card .rm-body { padding: 3px 12px 5px !important; }
+.page.home .ramadan-card .rm-sub { font-size: 9.5px !important; }
+
+.page.home .pray-card { padding: 2px 0 0 !important; }
+.page.home .pray-card .home-pray { padding: 10px 11px 0 !important; gap: 6px !important; }
+.page.home .pray-card .hp-title { font-size: 15px !important; line-height: 20px !important; }
+.page.home .pray-card .hp-place { font-size: 11px !important; }
+.page.home .pray-card .hp-row { gap: 5px !important; }
+.page.home .pray-card .hp-cell { padding: 8px 2px 9px !important; border-radius: 11px !important; }
+.page.home .pray-card .hp-name { font-size: 10.5px !important; line-height: 14px !important; letter-spacing: 0 !important; }
+.page.home .pray-card .hp-time { font-size: 12.5px !important; line-height: 16px !important; letter-spacing: 0 !important; white-space: nowrap !important; }
+.page.home .pray-card .pray-foot .pray-arch { height: 112px !important; }
+.page.home .pray-card .big-txt { padding: 6px 10px 10px !important; }
+.page.home .pray-card .big-name { font-size: 17px !important; line-height: 24px !important; }
+
+/* ===== صفحة رمضان: كروت الأقسام ببانر لكل واحدة (701) ===== */
+.ram-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 2px 0 14px; }
+.ram-tile {
+  display: flex; flex-direction: column; align-items: stretch; gap: 0;
+  padding: 0; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface); overflow: hidden; text-align: center;
+  font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.ram-tile-img { display: block; width: 100%; height: auto; aspect-ratio: 320 / 120; object-fit: cover; }
+.ram-tile-name { display: block; padding: 7px 8px 2px; font-size: 13px; font-weight: 800; color: var(--title-ink, var(--gold)); }
+.ram-tile-sub { display: block; padding: 0 8px 9px; font-size: 10.5px; line-height: 1.5; color: var(--muted); }
+.ram-sheet-panel { max-height: 82vh; overflow-y: auto; }
+.ram-sheet-body { padding: 2px 14px 18px; }
+.ram-sheet-body .ram-khayr-row:first-child { padding-top: 2px; }
+
+/* ===== يومك في رمضان: جدول يوم كامل (704) ===== */
+.ram-day-row {
+  display: grid; grid-template-columns: 1fr auto; gap: 3px 10px;
+  padding: 9px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+}
+.ram-day-row:last-child { border-bottom: 0; }
+.ram-day-row.is-next { background: color-mix(in srgb, var(--gold) 9%, transparent); border-radius: 10px; padding-inline: 8px; border-bottom-color: transparent; }
+.ram-day-main { display: flex; align-items: center; gap: 7px; }
+.ram-day-chip {
+  font-size: 9.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  color: var(--gold); white-space: nowrap;
+}
+.ram-day-lb { font-size: 13px; font-weight: 800; color: var(--title-ink, var(--gold)); }
+.ram-day-t { font-size: 13px; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; align-self: center; }
+.ram-day-x { grid-column: 1 / -1; font-size: 11.5px; line-height: 1.6; color: var(--ink-2); }
+.ram-day-src { grid-column: 1 / -1; font-size: 10px; color: var(--muted); }
+
+/* ===== كروت رمضان بقت تلاتة + يوم كامل (705) ===== */
+.ram-tiles { grid-template-columns: repeat(3, 1fr) !important; gap: 8px !important; }
+.ram-tiles .ram-tile-name { font-size: 11.5px !important; padding: 6px 6px 2px !important; }
+.ram-tiles .ram-tile-sub { font-size: 9px !important; padding: 0 6px 8px !important; line-height: 1.45 !important; }
+.ram-day-sum {
+  margin: 0 0 6px; padding: 8px 10px; border-radius: 10px;
+  background: color-mix(in srgb, var(--gold) 8%, transparent);
+  font-size: 10.5px; line-height: 1.7; color: var(--ink-2);
+}
+
+/* ===== مقتطفات رمضان جوه خير رمضان (707) ===== */
+.ram-clips { margin: 0 0 10px; }
+.ram-clips-grp { margin: 8px 0 6px; font-size: 11.5px; font-weight: 800; color: var(--title-ink, var(--gold)); }
+.ram-clip {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 9px 10px; margin-bottom: 6px; text-align: start;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2);
+  font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.ram-clip-play {
+  flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 10px;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); color: var(--gold);
+}
+.ram-clip-mid { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.ram-clip-t { font-size: 12px; font-weight: 800; color: var(--ink); }
+.ram-clip-ch { font-size: 10px; color: var(--muted); }
+.ram-clip-d { flex: 0 0 auto; font-size: 10px; color: var(--gold); font-variant-numeric: tabular-nums; }
+
+/* ===== أدوات رمضان (708) ===== */
+.ram-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 2px 0 12px; }
+.ram-tool {
+  display: flex; flex-direction: column; align-items: stretch; padding: 0; text-align: center;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+  overflow: hidden; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.ram-tool-img { display: block; width: 100%; height: auto; aspect-ratio: 320 / 120; object-fit: cover; }
+.ram-tool-name { padding: 7px 8px 2px; font-size: 12.5px; font-weight: 800; color: var(--title-ink, var(--gold)); }
+.ram-tool-sub { padding: 0 8px 9px; font-size: 10px; color: var(--muted); }
+.rt-box { display: grid; gap: 10px; }
+.rt-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.rt-big { font-size: 16px; font-weight: 800; color: var(--title-ink, var(--gold)); }
+.rt-small { font-size: 11px; color: var(--muted); }
+.rt-bar { height: 8px; border-radius: 8px; background: color-mix(in srgb, var(--gold) 14%, transparent); overflow: hidden; }
+.rt-fill { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold-soft), var(--gold)); border-radius: 8px; transition: width .3s; }
+.rt-stat { margin: 0; font-size: 12px; color: var(--ink-2); }
+.rt-stat.is-behind { color: #e08a3c; }
+.rt-stat.is-ahead { color: #4fbf8b; }
+.rt-stat.is-ok { color: var(--gold); }
+.rt-row { display: flex; gap: 8px; align-items: center; }
+.rt-input {
+  flex: 1 1 0; min-width: 0; padding: 9px 11px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
+  font: inherit; font-size: 13px; text-align: center;
+}
+.rt-hint { margin: 0; font-size: 10.5px; line-height: 1.6; color: var(--muted); }
+.rt-h { margin: 4px 0 0; font-size: 13px; font-weight: 800; color: var(--title-ink, var(--gold)); }
+.rt-out { margin: 0; font-size: 13px; font-weight: 800; color: var(--gold); }
+.rt-qa-row { display: grid; gap: 3px; padding: 9px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent); }
+.rt-qa-row:last-child { border-bottom: 0; }
+.rt-qa-q { font-size: 12.5px; font-weight: 800; color: var(--title-ink, var(--gold)); }
+.rt-qa-a { font-size: 11.5px; line-height: 1.7; color: var(--ink-2); }
+.rt-qa-src { font-size: 10px; color: var(--muted); }
+.rt-l10 { display: grid; gap: 6px; }
+.rt-l10-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2);
+}
+.rt-l10-row.is-odd { border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); }
+.rt-l10-n { font-size: 12.5px; font-weight: 800; color: var(--ink); }
+.rt-l10-d { font-size: 11px; color: var(--ink-2); }
+.rt-l10-tag { font-size: 9.5px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--gold); color: var(--gold); }
+.rt-plan { display: grid; gap: 6px; }
+.rt-plan-i { font-size: 11.5px; color: var(--ink-2); padding-inline-start: 14px; position: relative; }
+.rt-plan-i::before { content: '◆'; position: absolute; inset-inline-start: 0; color: var(--gold); font-size: 9px; }
+.rt-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.rt-pick {
+  padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--ink-2); font: inherit; font-size: 11px; cursor: pointer;
+}
+.rt-pick.is-on { border-color: var(--gold); color: var(--gold); }
+.rt-canvas { width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); display: block; }
+.rt-reset { justify-self: start; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 10.5px; text-decoration: underline; cursor: pointer; }
+/* ===== كارت رمضان: الاسم فوق الرسمة والعدّ تحتها (711) ===== */
+.page.home .ramadan-card .rm-head { justify-content: center !important; padding: 6px 12px 4px !important; }
+.page.home .ramadan-card .rm-head .subj-name { font-size: 15.5px !important; }
+.page.home .ramadan-card .rm-body { gap: 2px !important; padding: 5px 12px 8px !important; }
+.page.home .ramadan-card .rm-count { justify-content: center !important; }
+/* ===== كارت الصلاة: «الصلاة» فوق الرسمة زي كارت رمضان (712) ===== */
+.page.home .pray-card .pray-foot { display: flex !important; flex-direction: column !important; }
+.page.home .pray-card .pray-foot .big-txt { order: 1 !important; padding: 8px 10px 4px !important; }
+.page.home .pray-card .pray-foot .pray-arch { order: 2 !important; }
+.page.home .pray-card .pray-foot .big-name { display: block; text-align: center; }
+/* ===== كارت الصلاة: الاسم فوق، المواقيت، الرسمة تحت (713) ===== */
+.page.home .pray-card .pray-top-name {
+  display: block; text-align: center; font-size: 17px; font-weight: 800;
+  padding: 10px 12px 2px;
+}
+.page.home .pray-card .pray-foot .pray-foot-txt { display: none !important; }
+.page.home .pray-card .pray-foot { display: block !important; }
+/* كارت الصلاة: ارتفاع أدنى للخانة عشان وقت «الظهر (الجمعة)» ما يتقصّش (714) */
+.page.home .pray-card .hp-cell { min-height: 62px !important; }
+/* ===== أربع كروت في صفحة رمضان (717) ===== */
+.ram-tiles { grid-template-columns: repeat(2, 1fr) !important; }
+.rt-cardmeta { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.rt-cardidx { font-size: 11.5px; font-weight: 800; color: var(--title-ink, var(--gold)); }
+.rt-cardhint { font-size: 10px; color: var(--muted); }
+.rt-canvas { cursor: pointer; }
+/* ===== الإمساكية نزلت أدوات، والكروت التلاتة فوق (719) ===== */
+.ram-tiles { grid-template-columns: repeat(3, 1fr) !important; }
+.ram-tool { text-decoration: none !important; }
+/* ===== سلسلة السيرة فيديو — أحمد عامر (721) ===== */
+.sr-vid-top { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
+.sr-vid-pl { text-decoration: none; }
+.sr-vid-list { display: grid; gap: 6px; }
+.sr-vid-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 11px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+  font: inherit; color: inherit; text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.sr-vid-n { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 11px; font-weight: 800; color: var(--gold); border: 1px solid color-mix(in srgb, var(--gold) 50%, transparent); }
+.sr-vid-mid { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.sr-vid-t { font-size: 12.5px; font-weight: 800; color: var(--ink); }
+.sr-vid-s { font-size: 10px; color: var(--muted); }
+.sr-vid-d { flex: 0 0 auto; font-size: 10.5px; color: var(--gold); font-variant-numeric: tabular-nums; }
+/* ===== أجندتي: يوم · أسبوع · مهام (722) ===== */
+.plan-page { padding-bottom: 26px; }
+.plan-tabs { margin-bottom: 10px; }
+.plan-date { margin: 0 0 10px; font-size: 12.5px; font-weight: 700; color: var(--title-ink, var(--gold)); }
+.plan-day { display: grid; gap: 4px; }
+.plan-slot { display: grid; grid-template-columns: 54px 1fr; align-items: center; gap: 8px; }
+.plan-h { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: start; }
+.plan-in {
+  width: 100%; min-width: 0; padding: 9px 11px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 12.5px;
+}
+.plan-in::placeholder { color: var(--muted); }
+.plan-in:focus { border-color: color-mix(in srgb, var(--gold) 60%, var(--line)); outline: none; }
+.plan-week { display: grid; gap: 6px; }
+.plan-wrow {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface); font: inherit; color: inherit; text-align: start; cursor: pointer;
+}
+.plan-wrow.is-on { border-color: color-mix(in srgb, var(--gold) 60%, var(--line)); }
+.plan-wl { display: grid; gap: 2px; }
+.plan-wn { font-size: 12.5px; font-weight: 800; color: var(--ink); }
+.plan-wd { font-size: 10.5px; color: var(--muted); }
+.plan-wm { font-size: 11px; color: var(--gold); }
+.plan-add { display: flex; gap: 8px; margin-bottom: 10px; }
+.plan-add-in { flex: 1 1 auto; }
+.plan-list { display: grid; gap: 6px; }
+.plan-trow {
+  display: flex; align-items: center; gap: 10px; padding: 9px 11px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+}
+.plan-trow.is-done .plan-tt { text-decoration: line-through; color: var(--muted); }
+.plan-chk {
+  flex: 0 0 auto; width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); background: transparent;
+  color: var(--gold); font-size: 12px; cursor: pointer;
+}
+.plan-chk.is-on { background: color-mix(in srgb, var(--gold) 22%, transparent); }
+.plan-tt { flex: 1 1 auto; font-size: 12.5px; color: var(--ink); }
+.plan-del {
+  flex: 0 0 auto; width: 24px; height: 24px; border: 0; background: none;
+  color: var(--muted); font-size: 13px; cursor: pointer;
+}
+.plan-empty { margin: 6px 0; font-size: 11.5px; color: var(--muted); }
+/* ===== أجندة ورقية: صلوات · روتين · مذاكرة · رياضة · ماء ونوم (723) ===== */
+.plan-day2 { display: grid; gap: 10px; }
+.plan-score { margin: 0 0 2px; font-size: 12px; font-weight: 800; color: var(--title-ink, var(--gold)); }
+.plan-block { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 10px 12px 12px; }
+.plan-bt { margin: 0 0 8px; font-size: 13px; font-weight: 800; color: var(--title-ink, var(--gold)); }
+.plan-prays { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.plan-pray {
+  display: grid; justify-items: center; gap: 3px; padding: 8px 2px;
+  border: 1px solid var(--line); border-radius: 11px; background: var(--surface-2);
+  font: inherit; color: inherit; cursor: pointer;
+}
+.plan-pray.is-on { border-color: color-mix(in srgb, var(--gold) 60%, var(--line)); background: color-mix(in srgb, var(--gold) 12%, transparent); }
+.plan-pray-ic { font-size: 12px; color: var(--gold); height: 14px; }
+.plan-pray-lb { font-size: 10.5px; color: var(--ink-2); }
+.plan-routine { display: grid; gap: 10px; }
+.plan-rb { display: grid; gap: 4px; }
+.plan-rbt { margin: 0 0 2px; font-size: 11.5px; font-weight: 700; color: var(--ink-2); }
+.plan-ritem {
+  display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 11px; background: var(--surface-2);
+  font: inherit; color: inherit; text-align: start; cursor: pointer;
+}
+.plan-ritem.is-on { border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); }
+.plan-chk2 {
+  flex: 0 0 auto; width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center;
+  border: 1px solid color-mix(in srgb, var(--gold) 50%, transparent); font-size: 11px; color: var(--gold);
+}
+.plan-chk2.is-on { background: color-mix(in srgb, var(--gold) 22%, transparent); }
+.plan-rt { font-size: 12px; color: var(--ink); }
+.plan-mins { max-width: 84px; }
+.plan-wn-block { display: grid; gap: 12px; }
+.plan-cups { display: flex; gap: 6px; flex-wrap: wrap; }
+.plan-cup {
+  width: 26px; height: 26px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  background: transparent; cursor: pointer;
+}
+.plan-cup.is-on { background: color-mix(in srgb, var(--gold) 45%, transparent); border-color: var(--gold); }

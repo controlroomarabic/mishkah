@@ -191,6 +191,7 @@ async function renderSeerahHub() {
   const grid = el('div', 'sr-grid');
   grid.appendChild(srTile('#/seerah/read', 'sr-read', 'السيرة المكتوبة', `${toAr(d.chapters.length)} فصلًا بالتواريخ`, 0));
   grid.appendChild(srTile('#/seerah/listen', 'sr-listen', 'استماع', '٥ سلاسل · استماع وتحميل', 1));
+  grid.appendChild(srTile('#/seerah/video', 'sr-read', 'السيرة فيديو · أحمد عامر', '٢٦ حلقة بالترتيب', 4));
   grid.appendChild(srTile('#/seerah/stories', 'sr-stories', 'قصص من القرآن والسيرة', `${toAr(d.stories.length)} قصص وعبرها`, 2));
   grid.appendChild(srTile('#/seerah/lessons', 'sr-lessons', 'مواقف ودروس من الحياة اليومية', `${toAr(d.lessons.length)} دروس`, 3));
   page.appendChild(grid);
@@ -393,6 +394,82 @@ function seerahDur(sec) {
   return r ? `${toAr(h)} س ${toAr(r)} د` : `${toAr(h)} ساعة`;
 }
 
+
+/* ---------- سلسلة السيرة النبوية — أحمد عامر (فيديو) ---------- */
+async function renderSeerahVideo() {
+  view = { type: 'seerah' };
+  document.title = 'السيرة — أحمد عامر — مشكاة';
+  const page = el('div', 'page');
+  page.appendChild(srSection('السيرة النبوية · أحمد عامر', '', '#/seerah'));
+  let data = null;
+  try { data = await getJSON('data/seerah/amer-video.json'); } catch (e) { data = null; }
+  if (view.type !== 'seerah') return;
+  if (!data || !data.items || !data.items.length) {
+    page.appendChild(el('p', 'sr-note', 'مفيش حلقات متاحة دلوقتي.'));
+    app.replaceChildren(page);
+    return;
+  }
+  const top = el('div', 'sr-vid-top');
+  const play = el('button', 'btn small', 'شغّل السلسلة من الأول');
+  play.type = 'button';
+  play.addEventListener('click', () => {
+    if (typeof window.openClipPlayer === 'function') {
+      const it = data.items[0];
+      window.openClipPlayer({ t: it.t, k: 'yt', id: it.id, u: it.u, d: 0 });
+    }
+  });
+  top.appendChild(play);
+  const pl = el('a', 'btn small sr-vid-pl', 'المسلسل كامل على يوتيوب');
+  pl.href = data.playlist;
+  pl.target = '_blank';
+  pl.rel = 'noopener';
+  top.appendChild(pl);
+  page.appendChild(top);
+
+  listenCss();
+  const list = el('div', 'sr-vid-list');
+  data.items.forEach((it) => {
+    const b = el('div', 'sr-vid-row');
+    b.setAttribute('role', 'button');
+    b.setAttribute('tabindex', '0');
+    b.setAttribute('aria-label', 'فيديو: ' + it.t);
+    b.appendChild(el('span', 'sr-vid-n', toAr(it.n)));
+    const mid = el('span', 'sr-vid-mid');
+    mid.appendChild(el('span', 'sr-vid-t', it.t));
+    mid.appendChild(el('span', 'sr-vid-s', 'أحمد عامر'));
+    b.appendChild(mid);
+    const acts = el('span', 'sr-vid-acts');
+    const ln = el('button', 'sr-listen', 'استماع');
+    ln.type = 'button';
+    ln.setAttribute('aria-label', 'استماع صوتي: ' + it.t);
+    ln.addEventListener('click', (e) => { e.stopPropagation(); openListenPlayer(it); });
+    const vd = el('button', 'sr-listen sr-video-btn', 'فيديو');
+    vd.type = 'button';
+    vd.setAttribute('aria-label', 'فيديو: ' + it.t);
+    vd.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (typeof window.openClipPlayer === 'function') window.openClipPlayer({ t: it.t, k: 'yt', id: it.id, u: it.u, d: 0 });
+      else window.open(it.u, '_blank', 'noopener');
+    });
+    acts.append(ln, vd);
+    b.appendChild(acts);
+    b.appendChild(el('span', 'sr-vid-d', it.dur));
+    const playVideo = () => {
+      if (typeof window.openClipPlayer === 'function') {
+        window.openClipPlayer({ t: it.t, k: 'yt', id: it.id, u: it.u, d: 0 });
+      } else {
+        window.open(it.u, '_blank', 'noopener');
+      }
+    };
+    b.addEventListener('click', playVideo);
+    b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); playVideo(); } });
+    list.appendChild(b);
+  });
+  page.appendChild(list);
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
+}
+
 async function renderSeerahListen() {
   view = { type: 'seerah' };
   document.title = 'استماع السيرة — مشكاة';
@@ -524,3 +601,210 @@ async function renderSeerahSpeaker(slug) {
   app.replaceChildren(page);
   window.scrollTo({ top: 0 });
 }
+
+/* ---------- وضع الاستماع: صوت الحلقة في مشغّل الموقع من غير فيديو ---------- */
+let ytApiPromise = null;
+function loadYTApi() {
+  if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+  if (ytApiPromise) return ytApiPromise;
+  ytApiPromise = new Promise((resolve) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function () {
+      if (typeof prev === 'function') { try { prev(); } catch (e) {} }
+      resolve(window.YT);
+    };
+    const sc = document.createElement('script');
+    sc.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(sc);
+  });
+  return ytApiPromise;
+}
+
+function listenCss() {
+  if (document.getElementById('listen-style')) return;
+  const st = document.createElement('style');
+  st.id = 'listen-style';
+  st.textContent = `
+.listen-modal{position:fixed;inset:0;z-index:9000;background:rgba(4,8,14,.72);backdrop-filter:blur(3px);
+  display:flex;align-items:flex-end;justify-content:center;padding:0}
+.listen-sheet{width:100%;max-width:520px;background:var(--surface);border:1px solid var(--line);
+  border-bottom:0;border-radius:18px 18px 0 0;padding:14px 14px calc(16px + env(safe-area-inset-bottom));}
+.listen-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px}
+.listen-title{flex:1 1 auto;font-size:13.5px;font-weight:800;color:var(--gold);line-height:1.5}
+.listen-x{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);color:var(--muted);flex:none}
+.listen-wave{display:flex;align-items:flex-end;justify-content:center;gap:3px;height:54px;margin:2px 0 10px}
+.listen-wave i{width:3px;border-radius:99px;background:color-mix(in srgb,var(--gold) 60%,transparent);
+  animation:lw 1.1s ease-in-out infinite;animation-play-state:paused}
+.listen-sheet.is-playing .listen-wave i{animation-play-state:running}
+.listen-wave i:nth-child(1){height:16px;animation-delay:0s}
+.listen-wave i:nth-child(2){height:32px;animation-delay:.12s}
+.listen-wave i:nth-child(3){height:46px;animation-delay:.24s}
+.listen-wave i:nth-child(4){height:28px;animation-delay:.36s}
+.listen-wave i:nth-child(5){height:40px;animation-delay:.48s}
+.listen-wave i:nth-child(6){height:22px;animation-delay:.6s}
+.listen-wave i:nth-child(7){height:34px;animation-delay:.72s}
+@keyframes lw{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}
+.listen-bar{position:relative;height:8px;border-radius:99px;background:color-mix(in srgb,var(--line) 80%,transparent);
+  margin:0 2px 8px;cursor:pointer}
+.listen-bar .fill{position:absolute;inset-inline-start:0;top:0;bottom:0;width:0;border-radius:99px;background:var(--gold)}
+.listen-times{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:12px}
+.listen-acts{display:flex;align-items:center;justify-content:center;gap:12px}
+.listen-btn{height:40px;min-width:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);
+  background:var(--paper);color:var(--ink);font-size:12px;font-weight:700}
+.listen-play{width:56px;height:56px;border-radius:50%;border:1px solid color-mix(in srgb,var(--gold) 60%,transparent);
+  background:color-mix(in srgb,var(--gold) 14%,transparent);color:var(--gold);display:grid;place-items:center}
+.listen-play svg{width:24px;height:24px}
+.listen-yt{position:fixed;left:-9999px;top:0;width:240px;height:140px;opacity:0;pointer-events:none}
+.listen-fallback{position:static;width:100%;height:180px;opacity:1;pointer-events:auto;margin-top:8px;border-radius:12px;overflow:hidden}
+.listen-fallback iframe{width:100%;height:100%;border:0;display:block}
+.listen-note{font-size:10.5px;color:var(--muted);text-align:center;margin-top:10px}
+.sr-listen{flex:none;height:28px;padding:0 10px;border-radius:9px;border:1px solid color-mix(in srgb,var(--gold) 50%,transparent);
+  background:transparent;color:var(--gold);font-size:10.5px;font-weight:700;cursor:pointer}
+.sr-vid-row{cursor:pointer}
+.sr-vid-acts{display:flex;gap:6px;flex:none;align-items:center}
+`;
+  document.head.appendChild(st);
+}
+
+function fmtClock(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  const two = (n) => String(n).padStart(2, '0');
+  return toAr(h ? h + ':' + two(m) + ':' + two(s) : m + ':' + two(s));
+}
+
+let listenPlayer = null, listenTimer = null;
+
+function closeListenPlayer() {
+  if (listenTimer) { clearInterval(listenTimer); listenTimer = null; }
+  const m = document.getElementById('listen-modal');
+  if (m) m.remove();
+  if (listenPlayer) { try { listenPlayer.destroy(); } catch (e) {} listenPlayer = null; }
+}
+
+function openListenPlayer(item) {
+  listenCss();
+  closeListenPlayer();
+  const modal = el('div', 'listen-modal');
+  modal.id = 'listen-modal';
+  const sheet = el('div', 'listen-sheet');
+
+  const head = el('div', 'listen-head');
+  head.appendChild(el('span', 'listen-title', item.t || 'حلقة'));
+  const x = el('button', 'listen-x', null);
+  x.type = 'button';
+  x.innerHTML = ICON.close;
+  x.setAttribute('aria-label', 'إغلاق');
+  head.appendChild(x);
+  sheet.appendChild(head);
+
+  const wave = el('div', 'listen-wave');
+  for (let i = 0; i < 7; i++) wave.appendChild(document.createElement('i'));
+  sheet.appendChild(wave);
+
+  const bar = el('div', 'listen-bar');
+  const fill = el('span', 'fill');
+  bar.appendChild(fill);
+  sheet.appendChild(bar);
+
+  const times = el('div', 'listen-times');
+  const tCur = el('span', null, '٠:٠٠');
+  const tTot = el('span', null, item.dur ? toAr(item.dur) : '٠:٠٠');
+  times.append(tCur, tTot);
+  sheet.appendChild(times);
+
+  const acts = el('div', 'listen-acts');
+  const back = el('button', 'listen-btn', '−١٥');
+  back.type = 'button';
+  const play = el('button', 'listen-play', null);
+  play.type = 'button';
+  play.innerHTML = ICON.play;
+  play.setAttribute('aria-label', 'تشغيل');
+  const fwd = el('button', 'listen-btn', '+١٥');
+  fwd.type = 'button';
+  acts.append(back, play, fwd);
+  sheet.appendChild(acts);
+  sheet.appendChild(el('p', 'listen-note', 'الصوت من حلقة يوتيوب نفسها — من غير صورة.'));
+
+  const host = el('div', 'listen-yt');
+  host.id = 'listen-yt-host';
+  sheet.appendChild(host);
+
+  modal.appendChild(sheet);
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeListenPlayer(); });
+  x.addEventListener('click', closeListenPlayer);
+  document.body.appendChild(modal);
+
+  let dur = 0, playing = false;
+
+  const paintBar = () => {
+    if (!listenPlayer || !listenPlayer.getCurrentTime) return;
+    const cur = listenPlayer.getCurrentTime() || 0;
+    const d = dur || listenPlayer.getDuration() || 0;
+    if (d) { dur = d; tTot.textContent = fmtClock(d); }
+    tCur.textContent = fmtClock(cur);
+    fill.style.width = d ? Math.min(100, (cur / d) * 100) + '%' : '0%';
+  };
+
+  const setPlaying = (on) => {
+    playing = on;
+    sheet.classList.toggle('is-playing', on);
+    play.innerHTML = on ? ICON.pause : ICON.play;
+    play.setAttribute('aria-label', on ? 'إيقاف مؤقت' : 'تشغيل');
+  };
+
+  play.addEventListener('click', () => {
+    if (!listenPlayer) return;
+    if (playing) listenPlayer.pauseVideo(); else listenPlayer.playVideo();
+  });
+  back.addEventListener('click', () => { if (listenPlayer && listenPlayer.seekTo) listenPlayer.seekTo(Math.max(0, (listenPlayer.getCurrentTime() || 0) - 15), true); });
+  fwd.addEventListener('click', () => { if (listenPlayer && listenPlayer.seekTo) listenPlayer.seekTo((listenPlayer.getCurrentTime() || 0) + 15, true); });
+  bar.addEventListener('click', (e) => {
+    if (!listenPlayer || !dur) return;
+    const r = bar.getBoundingClientRect();
+    const pct = Math.min(1, Math.max(0, (r.right - e.clientX) / r.width));
+    listenPlayer.seekTo(pct * dur, true);
+  });
+
+  /* لو واجهة يوتيوب ماوصلتش في ٤ ثواني، بنعرض مشغّل يوتيوب الصغير عشان الصوت يشتغل برضه */
+  let apiReady = false;
+  const fallback = setTimeout(() => {
+    if (apiReady) return;
+    if (!document.getElementById('listen-yt-host')) return;
+    const host2 = document.getElementById('listen-yt-host');
+    host2.className = 'listen-fallback';
+    host2.innerHTML = '';
+    const fr = document.createElement('iframe');
+    fr.src = 'https://www.youtube.com/embed/' + item.id + '?playsinline=1&rel=0';
+    fr.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
+    fr.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    host2.appendChild(fr);
+    const nt = sheet.querySelector('.listen-note');
+    if (nt) nt.textContent = 'مشغّل الصوت مش متاح على الجهاز ده دلوقتي — شغّلنا حلقة يوتيوب نفسها بدل منه.';
+  }, 4000);
+
+  loadYTApi().then((YT) => {
+    apiReady = true;
+    clearTimeout(fallback);
+    if (!document.getElementById('listen-yt-host')) return;
+    listenPlayer = new YT.Player('listen-yt-host', {
+      videoId: item.id,
+      playerVars: { playsinline: 1, controls: 0, rel: 0, modestbranding: 1 },
+      events: {
+        onReady: () => {
+          dur = listenPlayer.getDuration() || 0;
+          if (dur) tTot.textContent = fmtClock(dur);
+        },
+        onStateChange: (ev) => {
+          if (ev.data === 1) setPlaying(true);
+          else if (ev.data === 2 || ev.data === 0) setPlaying(false);
+        },
+      },
+    });
+    listenTimer = setInterval(paintBar, 500);
+  }).catch(() => {
+    const nt = sheet.querySelector('.listen-note');
+    if (nt) nt.textContent = 'مشغّل الصوت مش راضي يفتح — جرّب تفتح الحلقة في يوتيوب.';
+  });
+}
+window.openListenPlayer = openListenPlayer;
