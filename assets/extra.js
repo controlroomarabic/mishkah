@@ -2046,6 +2046,44 @@ function pdfButton(href, saveAs, label) {
   return a;
 }
 
+/* الذكر اللي فيه أكتر من سورة (المعوذتين والإخلاص): كل سورة في سطر لوحدها بمسافة واضحة */
+function adhTextBlock(t) {
+  const parts = String(t || '').split(/(?=بسم الله الرحمن الرحيم)/).map((x) => x.replace(/[\s.،؛]+$/, '').trim()).filter(Boolean);
+  if (parts.length < 2) return el('div', 'adh-text', t);
+  const box = el('div', 'adh-text adh-multi');
+  parts.forEach((p) => box.appendChild(el('div', 'adh-part', p)));
+  return box;
+}
+
+/* عدّاد الذكر: زرار مستدير بعدد المرات، ولما يوصل للعدد بيتعلّم عليه وبيتحسب في تقدّم الصفحة */
+function dhikrCounter(item, key, card, st, refresh) {
+  const need = Math.max(1, item.r || 1);
+  const btn = el('button', 'adh-ring');
+  btn.type = 'button';
+  const num = el('span', 'adh-ring-n', '٠');
+  btn.appendChild(num);
+  const paint = () => {
+    const n = Math.min(need, Number(st[key]) || 0);
+    const full = n >= need;
+    num.textContent = toAr(n);
+    btn.style.setProperty('--p', Math.round((n / need) * 100));
+    btn.classList.toggle('is-full', full);
+    card.classList.toggle('is-done', full);
+    btn.setAttribute('aria-label', full
+      ? 'خلص العدد — اضغط لتصفير العدّاد'
+      : 'عدّاد الذكر: ' + toAr(n) + ' من ' + toAr(need));
+    if (refresh) refresh();
+  };
+  btn.addEventListener('click', () => {
+    const cur = Number(st[key]) || 0;
+    if (cur >= need) delete st[key]; else st[key] = cur + 1;
+    store.set('quran.adhkar', st);
+    paint();
+  });
+  paint();
+  return btn;
+}
+
 /* صفحة أذكار واحدة: نص + صوت + عدّاد، ومفتاح حفظ لكل صفحة */
 function adhPage(opts) {
   const page = el('div', 'page');
@@ -2055,7 +2093,8 @@ function adhPage(opts) {
 
   const items = opts.items || [];
   const state = tickState();
-  const done = items.filter((_, i) => state[`${opts.key}-${i}`]).length;
+  const doneOf = () => items.filter((it, j) => (Number(state[`${opts.key}-${j}`]) || 0) >= Math.max(1, it.r || 1)).length;
+  const done = doneOf();
 
   const counter = el('p', 'prog-label', `${toAr(done)} من ${toAr(items.length)}`);
   const bar = el('div', 'prog');
@@ -2086,12 +2125,18 @@ function adhPage(opts) {
   items.forEach((item, i) => {
     const key = `${opts.key}-${i}`;
     const card = el('article', 'adh-item' + (state[key] ? ' is-done' : ''));
-    card.appendChild(el('div', 'adh-text', item.t));
+    card.appendChild(adhTextBlock(item.t));
     const row = el('div', 'adh-row');
-    if (item.r > 1) row.appendChild(el('span', 'adh-rep', `${toAr(item.r)} مرات`));
     if (item.au) {
       row.appendChild(window.readButton({ url: item.au, title: item.t.slice(0, 40) }));
     }
+    if (item.r > 1) {
+      row.appendChild(dhikrCounter(item, key, card, state, () => {
+        const now = doneOf();
+        counter.textContent = `${toAr(now)} من ${toAr(items.length)}`;
+        fill.style.width = `${Math.round((now / items.length) * 100)}%`;
+      }));
+    } else {
     const tick = el('button', 'tick', state[key] ? '✓ تم' : 'تم');
     tick.type = 'button';
     tick.addEventListener('click', () => {
@@ -2105,6 +2150,7 @@ function adhPage(opts) {
       fill.style.width = `${Math.round((now / items.length) * 100)}%`;
     });
     row.appendChild(tick);
+    }
     card.appendChild(row);
     list.appendChild(card);
   });
@@ -2230,11 +2276,12 @@ function renderDuaCategory(id) {
     })());
 
     const list = el('div', 'adh-list');
-    cat.items.forEach((item) => {
+    const dst = tickState();
+    cat.items.forEach((item, di) => {
       const card = el('article', 'adh-item');
-      card.appendChild(el('div', 'adh-text', item.t));
+      card.appendChild(adhTextBlock(item.t));
       const row = el('div', 'adh-row');
-      if (item.r > 1) row.appendChild(el('span', 'adh-rep', `${toAr(item.r)} مرات`));
+      if (item.r > 1) row.appendChild(dhikrCounter(item, `dua-${cat.id}-${di}`, card, dst, null));
       if (item.au) {
         row.appendChild(window.readButton({ url: item.au, title: item.t.slice(0, 40) }));
         row.appendChild(offlineButton(item.au));
