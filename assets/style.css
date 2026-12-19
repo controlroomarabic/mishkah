@@ -1058,10 +1058,26 @@ mark {
 .adh-ring-n { position: relative; z-index: 1; font-size: 13.5px; font-weight: 800; color: var(--gold);
   font-variant-numeric: tabular-nums; line-height: 1; }
 .adh-ring:active { transform: scale(.95); }
-.adh-ring.is-full { box-shadow: 0 0 12px color-mix(in srgb, var(--gold) 26%, transparent); }
+.adh-ring.is-full { background: var(--gold); box-shadow: 0 0 12px color-mix(in srgb, var(--gold) 30%, transparent); }
 .adh-ring.is-full::before { box-shadow: inset 0 0 12px color-mix(in srgb, var(--gold) 34%, transparent); }
 .adh-ring.is-full::after { border-color: color-mix(in srgb, var(--gold) 58%, transparent); }
 .adh-ring.is-full .adh-ring-n { font-size: 14.5px; }
+/* نبضة خفيفة تبيّن إن الخاتم بيتداس: نور بيطلع ويخفت كل ثانيتين،
+   وبيقف لما الذكر يكمّل عدده، وبيبقى ثابت لو الجهاز بيقلّل الحركة */
+@keyframes adh-ring-pulse {
+  0%, 100% { box-shadow: 0 0 6px 0 color-mix(in srgb, var(--gold) 12%, transparent); transform: scale(1); }
+  50% { box-shadow: 0 0 22px 5px color-mix(in srgb, var(--gold) 55%, transparent); transform: scale(1.06); }
+}
+@keyframes adh-ring-pulse-in {
+  0%, 100% { box-shadow: inset 0 0 9px color-mix(in srgb, var(--gold) 15%, transparent); }
+  50% { box-shadow: inset 0 0 18px color-mix(in srgb, var(--gold) 48%, transparent); }
+}
+.adh-ring { animation: adh-ring-pulse 1.7s ease-in-out infinite; }
+.adh-ring::before { animation: adh-ring-pulse-in 1.7s ease-in-out infinite; }
+.adh-ring:active { transform: scale(.93) !important; }
+.adh-ring.is-full { animation: none; }
+.adh-ring.is-full::before { animation: none; }
+@media (prefers-reduced-motion: reduce) { .adh-ring, .adh-ring::before { animation: none; } }
 .adh-count.is-full .adh-count-n { font-size: 20px; }
 .adh-count.is-full .adh-count-t { display: none; }
 .adh-count.is-full::before { background: color-mix(in srgb, var(--gold) 88%, #000); }

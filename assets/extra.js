@@ -275,15 +275,7 @@ function renderHome() {
   /* السيرة وقصص الأنبياء بينزلوا آخر الصفحة تحت المسبحة والتابات */
   const tail = [
     { href: '#/tasbih', key: 'tasbih', title: 'المسبحة', sub: 'عدّاد تسبيح بالخرز' },
-    { href: '#/planner', key: 'planner', title: 'أجندتي', sub: 'صلوات · روتين · مهام' },
-  ];
-  /* الأربعة اللي بينزلوا تحت الخمسة بنفس مقاس كروتهم الصغيرة */
-  const underRow = [
-    { href: '#/anbiya', label: 'قصص الأنبياء', icon: 'anbiya', img: 'assets/banners/orn-anbiya.svg' },
-    { href: '#/duas', label: 'الأدعية', icon: 'duas', img: 'assets/banners/subj-duas.svg' },
-    { href: '#/adhkar', label: 'الأذكار', icon: 'adhkar', img: 'assets/banners/orn-adhkar.svg' },
-    { href: '#/seerah', label: 'السيرة النبوية', icon: 'seerah', img: 'assets/banners/orn-seerah.svg' },
-    { href: '#/qibla', label: 'القبلة', icon: 'qibla', img: 'assets/banners/orn-qibla.svg' }
+    { href: '#/clips', key: 'clips', title: 'مقتطفات إيمانية', sub: '' },
   ];
 
   const ov = (window.SITE_CONTENT && SITE_CONTENT.subjects) || {};
@@ -363,7 +355,7 @@ function renderHome() {
         return;
       }
       /* السيرة وقصص الأنبياء بقوا بنفس شكل التابات: رسم خطي والاسم في شريط فوقه */
-      const isArt = it.key === 'seerah' || it.key === 'anbiya' || it.key === 'qibla' || it.key === 'tafsir' || it.key === 'tasbih' || it.key === 'planner';
+      const isArt = it.key === 'seerah' || it.key === 'anbiya' || it.key === 'qibla' || it.key === 'tafsir' || it.key === 'tasbih' || it.key === 'planner' || it.key === 'clips';
       const a = el('a', 'subj-card subj-' + it.key + (isArt ? ' subj-photo subj-art' : ''));
       a.href = it.href;
       let img;
@@ -396,13 +388,19 @@ function renderHome() {
   /* السيرة النبوية وقصص الأنبياء على طول تحت المسبحة */
   page.appendChild(subjGrid(tail));
 
+  /* ترتيب الكروت الصغيرة العشرة زي ما اتحدد: أول واحد في آخر الصف الأول (يمين) */
   page.appendChild(ornGrid([
     { href: '#/quran/read', label: 'فهرس السور', icon: 'quran', img: 'assets/banners/orn-quran.svg' },
     { href: '#/search', label: 'بحث في القرآن', icon: 'tafsir', img: 'assets/banners/orn-tafsir.svg' },
-    { href: '#/clips', label: 'مقتطفات إيمانية', icon: 'listen', img: 'assets/banners/orn-clips.svg' },
+    { href: '#/qibla', label: 'القبلة', icon: 'qibla', img: 'assets/banners/orn-qibla.svg' },
+    { href: '#/adhkar', label: 'الأذكار', icon: 'adhkar', img: 'assets/banners/orn-adhkar.svg' },
+    { href: '#/duas', label: 'الأدعية', icon: 'duas', img: 'assets/banners/subj-duas.svg' },
+    { href: '#/planner', label: 'أجندتي', icon: 'planner', img: 'assets/banners/orn-planner.svg' },
+    { href: '#/seerah', label: 'السيرة النبوية', icon: 'seerah', img: 'assets/banners/orn-seerah.svg' },
+    { href: '#/anbiya', label: 'قصص الأنبياء', icon: 'anbiya', img: 'assets/banners/orn-anbiya.svg' },
     { href: '#/lessons', label: 'خطب ودروس', icon: 'lessons', img: 'assets/banners/orn-lessons.svg' },
     { href: '#/nasheed', label: 'أناشيد وابتهالات', icon: 'listen', img: 'assets/banners/orn-listen.svg' }
-  ].concat(underRow)));
+  ]));
 
   app.replaceChildren(page);
   window.scrollTo({ top: 0 });
@@ -2060,23 +2058,27 @@ function dhikrCounter(item, key, card, st, refresh) {
   const need = Math.max(1, item.r || 1);
   const btn = el('button', 'adh-ring');
   btn.type = 'button';
-  const num = el('span', 'adh-ring-n', '٠');
+  const num = el('span', 'adh-ring-n', toAr(need));
   btn.appendChild(num);
+  /* الخاتم في الراحة بيوري العدد المطلوب للذكر (٣، ٧، ١٠٠...). أول دوسة
+     بتحوّله ١، وبعدها ٢، ٣... لحد ما يوصل العدد المطلوب فيتعلّم الذكر،
+     والدوسة اللي بعدها بتبدأ من ١ تاني. الرقم بيزيد مش بينقص. */
   const paint = () => {
-    const n = Math.min(need, Number(st[key]) || 0);
-    const full = n >= need;
-    num.textContent = toAr(n);
-    btn.style.setProperty('--p', Math.round((n / need) * 100));
+    const taps = Math.min(need, Number(st[key]) || 0);
+    const shown = taps === 0 ? need : taps;
+    num.textContent = toAr(shown);
+    btn.style.setProperty('--p', Math.round((taps / need) * 100));
+    const full = taps >= need;
     btn.classList.toggle('is-full', full);
     card.classList.toggle('is-done', full);
     btn.setAttribute('aria-label', full
-      ? 'خلص العدد — اضغط لتصفير العدّاد'
-      : 'عدّاد الذكر: ' + toAr(n) + ' من ' + toAr(need));
+      ? 'خلص العدد — اضغط تبدأ من جديد'
+      : 'عدّاد الذكر: ' + toAr(shown) + ' من ' + toAr(need));
     if (refresh) refresh();
   };
   btn.addEventListener('click', () => {
-    const cur = Number(st[key]) || 0;
-    if (cur >= need) delete st[key]; else st[key] = cur + 1;
+    const taps = Number(st[key]) || 0;
+    st[key] = taps >= need ? 1 : taps + 1;
     store.set('quran.adhkar', st);
     paint();
   });
@@ -2124,7 +2126,7 @@ function adhPage(opts) {
   const list = el('div', 'adh-list');
   items.forEach((item, i) => {
     const key = `${opts.key}-${i}`;
-    const card = el('article', 'adh-item' + (state[key] ? ' is-done' : ''));
+    const card = el('article', 'adh-item' + ((Number(state[key]) || 0) >= Math.max(1, item.r || 1) ? ' is-done' : ''));
     card.appendChild(adhTextBlock(item.t));
     const row = el('div', 'adh-row');
     if (item.au) {
