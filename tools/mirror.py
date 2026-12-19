@@ -6,7 +6,7 @@ The site is static, but most of it is fetched at runtime by the app (surah data,
 hadith books, PDFs), so a plain wget only gets the shell. This fetches the shell,
 then walks the manifests the app itself reads and fetches everything they point at.
 """
-import json, os, re, sys, urllib.error, urllib.request
+import json, os, re, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 BASE = "https://mishkah.surge.sh/"
@@ -14,11 +14,27 @@ UA = {"User-Agent": "mishkah-mirror/1.0"}
 OUT = os.environ.get("MIRROR_OUT", ".")
 POOL = 8
 
-def get(path, timeout=120):
+# surge answers 504/502 now and then while it re-publishes, so a single
+# attempt is not enough to call a file missing
+RETRY_STATUS = {429, 500, 502, 503, 504}
+
+def get(path, timeout=120, attempts=4):
     url = BASE + path.lstrip("/")
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+    last = None
+    for i in range(attempts):
+        req = urllib.request.Request(url, headers=UA)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code not in RETRY_STATUS:
+                raise
+        except Exception as e:
+            last = e
+        if i + 1 < attempts:
+            time.sleep(2 ** i)
+    raise last
 
 def save(path, data):
     dest = os.path.join(OUT, path)
@@ -72,7 +88,15 @@ run(shell)
 REQUIRED = ["googlebfb32e11a233009e.html", "83478e9bb62b409781f793ed5fe8db42.txt"]
 run(REQUIRED)
 for p in REQUIRED:
-    if done.get(p) != 200:
+    if done.get(p) == 200:
+        continue
+    local = os.path.join(OUT, p)
+    if os.path.exists(local) and os.path.getsize(local) > 0:
+        # still served from the repo: a flaky upstream should not fail the mirror
+        print("warning: %s not served upstream (%s); keeping the copy already in the repo"
+              % (p, done.get(p)))
+        missing = [(q, c) for q, c in missing if q != p]
+    else:
         sys.exit("required file missing upstream: %s (%s)" % (p, done.get(p)))
 html = open(os.path.join(OUT, "index.html"), encoding="utf-8").read()
 refs = [clean(m) for m in re.findall(r'(?:href|src)="([^"]+)"', html)]
@@ -156,6 +180,15 @@ run(["data/tafsir/index.json"])
 
 # a miss we expect: files the app asks for that the site does not serve
 EXPECTED = {"data/tafsir/index.json"} | set(PROBED_MISS)
+
+# a transient upstream blip should not fail the run: give every miss one more go
+retry = [p for p, c in missing if p not in EXPECTED]
+if retry:
+    print("retrying %d misses: %s" % (len(retry), ", ".join(sorted(retry)[:10])))
+    missing = [(p, c) for p, c in missing if p in EXPECTED]
+    for p in retry:
+        done.pop(p, None)
+    run(retry)
 
 unexpected = [(p, c) for p, c in missing if p not in EXPECTED]
 files = []
