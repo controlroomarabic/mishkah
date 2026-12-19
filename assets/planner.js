@@ -231,6 +231,8 @@
     const y = window.scrollY;
     const host = document.getElementById('app');
     if (!host) return;
+    /* عنوان الصفحة في التاب والمشاركة: «أجندتي — مشكاة» زي باقي الصفحات */
+    document.title = 'أجندتي — مشكاة';
     const page = el('div', 'page pl-wrap');
     page.appendChild(sectionHead('أجندتي', 'يوم · أسبوع · شهر · مهام', '#/'));
     page.appendChild(headerCard());
