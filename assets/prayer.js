@@ -149,6 +149,8 @@
   /* ---------- الموقع ---------- */
 
   const LOC_KEY = 'quran.loc.v1';
+  /* مسح أي اسم منطقة قديم اتكتب بإيد المستخدم قبل كده */
+  try { localStorage.removeItem('quran.place.manual.v1'); } catch (e) {}
   const PLACE_KEY = 'quran.place.v1';
 
   window.__savedLoc = () => savedLoc();
@@ -159,42 +161,109 @@
 
   function saveLoc(loc) { store.set(LOC_KEY, loc); }
 
+  /* أفضل قراءة: بنسمع الموقع لحد ٢٠ ثانية، بنحتفظ بأدق قراءة، وبنقف بدري عند ٥ متر */
   function askPosition() {
     return new Promise((resolve, reject) => {
       if (!navigator.geolocation) { reject(new Error('nogeo')); return; }
-      navigator.geolocation.getCurrentPosition(
-        (pos) => resolve({
-          lat: pos.coords.latitude,
-          lon: pos.coords.longitude,
-          acc: Math.round(pos.coords.accuracy || 0),
-          at: Date.now(),
-        }),
-        (err) => reject(err),
-        { enableHighAccuracy: false, timeout: 20000, maximumAge: 10 * 60 * 1000 },
-      );
+      const MAX_MS = 20000;
+      const GOOD = 5;
+      let best = null;
+      let watchId = null;
+      let timer = null;
+      let done = false;
+      let lastErr = null;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        if (watchId !== null) { try { navigator.geolocation.clearWatch(watchId); } catch (e) {} }
+        if (timer) clearTimeout(timer);
+        if (best) resolve(best); else reject(lastErr || new Error('nofix'));
+      };
+      const take = (pos) => {
+        /* الرقم زي ما الجهاز قاله بالظبط (بنقرّب لفوق عشان ما ندّعيش دقة أعلى من الحقيقي) */
+        const acc = Math.ceil(pos.coords.accuracy || 0);
+        const cand = { lat: pos.coords.latitude, lon: pos.coords.longitude, acc, at: Date.now() };
+        if (!best || cand.acc < best.acc) best = cand;
+        if (best.acc <= GOOD) finish();
+      };
+      try {
+        watchId = navigator.geolocation.watchPosition(take, (err) => {
+          lastErr = err;
+          if (!best && err && err.code === 1) finish();   /* الإذن مرفوض: مفيش فايدة من الانتظار */
+        }, { enableHighAccuracy: true, maximumAge: 0, timeout: MAX_MS });
+      } catch (e) { reject(e); return; }
+      timer = setTimeout(finish, MAX_MS);
     });
   }
 
-  async function placeName(lat, lon) {
-    const key = `${lat.toFixed(3)},${lon.toFixed(3)}`;
+  /* تنضيف إملائي بسيط: أسماء المحافظات بالرسم المتعارف عليه،
+     والكلمات المعرّفة اللي بتخلص بـ«ه» بتتكتب «ة» — من غير ما نلمس كلمات زي «الله» */
+  const AR_GOV = {
+    'الاسكندريه': 'الإسكندرية', 'القاهره': 'القاهرة', 'الجيزه': 'الجيزة', 'البحيره': 'البحيرة',
+    'الشرقيه': 'الشرقية', 'الغربيه': 'الغربية', 'المنوفيه': 'المنوفية', 'القليوبيه': 'القليوبية',
+    'الدقهليه': 'الدقهلية', 'دمياط': 'دمياط', 'كفر الشيخ': 'كفر الشيخ', 'الاسماعيليه': 'الإسماعيلية',
+    'بورسعيد': 'بورسعيد', 'السويس': 'السويس', 'شمال سيناء': 'شمال سيناء', 'جنوب سيناء': 'جنوب سيناء',
+    'الفيوم': 'الفيوم', 'بنيسويف': 'بني سويف', 'بني سويف': 'بني سويف', 'المنيا': 'المنيا',
+    'اسيوط': 'أسيوط', 'أسيوط': 'أسيوط', 'سوهاج': 'سوهاج', 'قنا': 'قنا', 'الاقصر': 'الأقصر',
+    'اسوان': 'أسوان', 'البحر الاحمر': 'البحر الأحمر', 'الوادي الجديد': 'الوادي الجديد',
+    'مطروح': 'مطروح',
+  };
+  const AR_KEEP = { 'الله': 1, 'بالله': 1, 'لله': 1, 'والله': 1, 'تالله': 1, 'اللهم': 1, 'الوجه': 1, 'وجوه': 1, 'الشفاه': 1 };
+  function arWord(w) {
+    if (AR_KEEP[w]) return w;
+    if (w.length > 3 && w.indexOf('ال') === 0 && /ه$/.test(w)) return w.slice(0, -1) + 'ة';
+    return w;
+  }
+  function arName(s) {
+    if (!s) return '';
+    const words = String(s).trim().split(/\s+/);
+    const fixed = words.map((w) => AR_GOV[w] || arWord(w));
+    const joined = fixed.join(' ');
+    return AR_GOV[joined] || joined;
+  }
+
+  /* اسم المكان دايمًا من الترجمة العكسية للقراءة الحالية — مفيش أي إدخال يدوي.
+     الشارع من Nominatim، والحي والمحافظة من ArcGIS (أسماء الأقسام المصرية عندهم مضبوطة) */
+  async function placeName(lat, lon, opts) {
+    const key = `${lat.toFixed(5)},${lon.toFixed(5)}`;
     const cached = store.get(PLACE_KEY, {});
-    if (cached[key]) return cached[key];
-    try {
-      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=12&accept-language=ar&lat=${lat}&lon=${lon}`;
-      const res = await fetch(url, { headers: { Accept: 'application/json' } });
-      if (res.ok) {
+    const keep = (name) => { if (name) { cached[key] = name; store.set(PLACE_KEY, cached); } return name; };
+    const fallback = () => cached[key] || '';
+
+    const roadP = (async () => {
+      try {
+        const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + lat
+          + '&lon=' + lon + '&zoom=18&addressdetails=1&accept-language=ar';
+        const res = await fetch(url, { headers: { Accept: 'application/json' } });
+        if (!res.ok) return { road: '', gov: '' };
         const d = await res.json();
         const a = d.address || {};
-        const name = a.city || a.town || a.village || a.municipality || a.county || a.state_district
-          || a.state || a.governorate || d.name || '';
-        if (name) {
-          cached[key] = name;
-          store.set(PLACE_KEY, cached);
-          return name;
-        }
-      }
-    } catch (e) { /* بلا شبكة: نعرض الإحداثيات */ }
-    return '';
+        return { road: a.road || '', gov: a.city || a.state || a.governorate || '' };
+      } catch (e) { return { road: '', gov: '' }; }
+    })();
+
+    const adminP = (async () => {
+      try {
+        /* ArcGIS: المدينة = القسم/الحي، والإقليم = المحافظة (ترتيب الإحداثيات: خط الطول ثم العرض) */
+        const url = 'https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode'
+          + '?f=json&location=' + lon + ',' + lat
+          + '&langCode=ar&featureTypes=City,Sector,Neighborhood,District';
+        const res = await fetch(url, { headers: { Accept: 'application/json' } });
+        if (!res.ok) return { district: '', gov: '' };
+        const d = await res.json();
+        const a = d.address || {};
+        return { district: a.City || '', gov: a.Region || '' };
+      } catch (e) { return { district: '', gov: '' }; }
+    })();
+
+    const [nom, arc] = await Promise.all([roadP, adminP]);
+    const parts = [];
+    const push = (v) => { if (v && parts.indexOf(v) < 0) parts.push(v); };
+    push(arName(nom.road));
+    push(arName(arc.district));
+    push(arName(arc.gov || nom.gov));
+    if (parts.length) return keep(parts.join('، '));
+    return fallback();
   }
 
   function coordsText(lat, lon) {
@@ -612,7 +681,27 @@
 
       const head = el('div', 'pt-place');
       head.appendChild(el('span', 'pt-place-name', loc.place || 'موقعك الحالي'));
-      head.appendChild(el('span', 'pt-place-coords', placeLine(loc)));
+      head.appendChild(el('span', 'pt-place-coords', coordsText(loc.lat, loc.lon)));
+      if (loc.acc) {
+        const when = loc.at ? ' · آخر تحديث ' + fmtTime(loc.at) : '';
+        head.appendChild(el('span', 'pt-place-acc', 'دقة الموقع ±' + ar(Math.round(loc.acc)) + ' متر' + when));
+      }
+
+      if (loc.acc && loc.acc > 30) {
+        head.appendChild(el('span', 'pt-place-hint', 'الدقة ضعيفة شوية — الوقوف جنب شباك أو الخروج للشارع بيحسّنها.'));
+      }
+
+      /* رقم الإصدار: صغير وهادي، عشان نعرف أي بيلد شغال على التليفون */
+      if (window.MYBUILD) head.appendChild(el('span', 'pt-place-ver', 'إصدار ' + ar(String(window.MYBUILD))));
+
+      /* فتح نفس الإحداثيات على الخريطة عشان يتأكد بنفسه */
+      const mapA = el('a', 'pt-place-map', 'افتح على الخريطة');
+      mapA.href = 'https://www.google.com/maps/search/?api=1&query=' + loc.lat.toFixed(6) + ',' + loc.lon.toFixed(6);
+      mapA.target = '_blank';
+      mapA.rel = 'noopener';
+      head.appendChild(mapA);
+
+
       panels.times.appendChild(head);
 
       const dateLine = el('p', 'pt-date', `${gregText(now)} · ${hijriText(now)}`);
@@ -695,23 +784,24 @@
       const refresh = el('button', 'btn small pt-refresh', null);
       refresh.type = 'button';
       refresh.appendChild(el('span', 'pt-dot'));
-      refresh.appendChild(el('span', 'pt-refresh-lb', 'تحديث موقعي'));
+      refresh.appendChild(el('span', 'pt-refresh-lb', 'حدّد موقعي'));
       refresh.addEventListener('click', async () => {
         refresh.disabled = true;
         refresh.querySelector('.pt-refresh-lb').textContent = 'بنقرأ موقعك…';
         try {
           const pos = await askPosition();
-          const name = await placeName(pos.lat, pos.lon);
+          const name = await placeName(pos.lat, pos.lon, { fresh: true });
           saveLoc({ lat: pos.lat, lon: pos.lon, acc: pos.acc, at: pos.at, place: name });
           renderPrayerPage(savedLoc());
         } catch (e) {
           refresh.disabled = false;
-          refresh.querySelector('.pt-refresh-lb').textContent = 'تحديث موقعي';
+          refresh.querySelector('.pt-refresh-lb').textContent = 'حدّد موقعي';
           const st = el('p', 'loc-hint', 'مش قادرين نقرأ موقعك دلوقتي. اتأكد إن إذن الموقع مسموح في المتصفح وجرّب تاني.');
           actions.appendChild(st);
         }
       });
       actions.appendChild(refresh);
+
 
       const ims = el('a', 'btn small pt-ims-btn', 'امساكية رمضان');
       ims.href = '#/imsakiya';

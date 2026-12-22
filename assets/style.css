@@ -6794,3 +6794,62 @@ html[data-theme='light'] .ram-cd { color: color-mix(in srgb, var(--gold) 55%, #f
   background: transparent; cursor: pointer;
 }
 .plan-cup.is-on { background: color-mix(in srgb, var(--gold) 45%, transparent); border-color: var(--gold); }
+
+/* قسم الأطفال في صفحة قصص الأنبياء: كروت حلقات الكرتون */
+.anb-kids.is-bare { border: 0; background: transparent; padding: 0; margin: 0; }
+.anb-kids { margin: 0 0 18px; padding: 12px 12px 10px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent); background: var(--surface); }
+.anb-kids-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.anb-kids-t { font-size: 14px; font-weight: 800; color: var(--gold); }
+.anb-kids-s { font-size: 11.5px; color: color-mix(in srgb, var(--ink) 62%, transparent); }
+.anb-kids-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.anb-kid { display: flex; flex-direction: column; gap: 6px; padding: 0; border: 0;
+  background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.anb-kid-th { position: relative; display: block; overflow: hidden; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--gold) 26%, transparent); background: var(--surface-2);
+  aspect-ratio: 16 / 9; }
+.anb-kid-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.anb-kid-play { position: absolute; inset: 0; display: grid; place-items: center; color: var(--gold);
+  background: linear-gradient(0deg, rgba(0,0,0,.34), rgba(0,0,0,.06)); }
+.anb-kid-play svg { width: 24px; height: 24px; }
+.anb-kid-name { font-size: 12px; font-weight: 700; line-height: 1.55; color: var(--ink); }
+.anb-kids-src { margin: 10px 0 0; font-size: 10.5px; line-height: 1.7;
+  color: color-mix(in srgb, var(--ink) 58%, transparent); }
+.anb-kids-src a { color: var(--gold); }
+@media (min-width: 520px) { .anb-kids-grid { grid-template-columns: 1fr 1fr 1fr; } }
+
+/* مدخلا صفحة قصص الأنبياء: صوتيات / أطفال */
+.anb-entries { display: grid; gap: 12px; margin: 4px 0 18px; }
+.anb-entry { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px;
+  text-decoration: none; background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent); }
+.anb-entry-art { width: 92px; height: 66px; object-fit: cover; border-radius: 10px; flex: none;
+  border: 1px solid color-mix(in srgb, var(--gold) 22%, transparent); background: var(--surface-2); }
+.anb-entry-tx { display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; min-width: 0; }
+.anb-entry-t { font-size: 14px; font-weight: 800; color: var(--ink); }
+.anb-entry-s { font-size: 11.5px; color: color-mix(in srgb, var(--ink) 62%, transparent); }
+.anb-entry-go { color: var(--gold); font-size: 20px; line-height: 1; flex: none; padding: 0 4px; }
+
+/* صفوف السلسلة في قسم الأطفال */
+.anb-kids-serie + .anb-kids-serie { margin-top: 16px; padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--gold) 18%, transparent); }
+.anb-kids.is-bare .anb-kids-serie:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.anb-serie-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; }
+.anb-serie-name { font-size: 13px; font-weight: 800; color: var(--gold); }
+.anb-serie-ch { font-size: 11px; color: color-mix(in srgb, var(--ink) 58%, transparent); }
+
+/* سطر دقة الموقع تحت اسم المكان */
+.pt-place-acc { display: block; margin-top: 3px; font-size: 10.5px;
+  color: color-mix(in srgb, var(--ink) 55%, transparent); }
+
+/* رقم الإصدار تحت سطر دقة الموقع */
+.pt-place-ver { display: block; margin-top: 2px; font-size: 10px; letter-spacing: .2px;
+  color: color-mix(in srgb, var(--ink) 38%, transparent); }
+
+/* تلميح دقة الموقع الضعيفة */
+.pt-place-hint { display: block; margin-top: 3px; font-size: 10.5px; line-height: 1.7;
+  color: color-mix(in srgb, var(--gold) 70%, transparent); }
+
+/* لينك الخريطة تحت سطر المكان */
+.pt-place-map { display: inline-block; margin-top: 4px; font-size: 11px; color: var(--gold);
+  text-decoration: underline; text-underline-offset: 3px; }

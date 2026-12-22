@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>مشكاة — القرآن الكريم</title>
+<link rel="canonical" href="https://mishkahquran.netlify.app/">
+<meta name="robots" content="noindex">
 <meta name="description" content="قراءة القرآن الكريم بالرسم العثماني، أحاديث وأذكار وأدعية، مواقيت الصلاة وامساكية رمضان. بلا إعلانات ولا تتبّع ولا حساب.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -18,7 +20,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b1220">
 <script>try{var _sk=localStorage.getItem('mishkah.skin');if(_sk&&_sk!=='navy'){document.documentElement.setAttribute('data-skin',_sk);if(_sk==='parchment'||_sk==='white'||_sk==='ivory')document.documentElement.setAttribute('data-theme','light');}}catch(e){}</script>
-<link rel="stylesheet" href="assets/style.css?v=754a">
+<link rel="stylesheet" href="assets/style.css?v=770a">
 </head>
 <body>
 
@@ -104,14 +106,14 @@
 <script src="assets/i18n.js?v=601a"></script>
 <script src="assets/content.js?v=405"></script>
 <script src="assets/app.js?v=601a"></script>
-<script src="assets/extra.js?v=754a"></script>
+<script src="assets/extra.js?v=770a"></script>
 <script src="assets/juzmap.js?v=601a"></script>
 <script src="assets/clips.js?v=601a"></script>
 <script src="assets/qibla.js?v=519"></script>
-<script src="assets/prayer.js?v=748a"></script>
+<script src="assets/prayer.js?v=770a"></script>
 <script src="assets/library.js?v=522"></script>
 <script src="assets/seerah.js?v=748a"></script>
-<script src="assets/find.js?v=716a"></script>
+<script src="assets/find.js?v=760a"></script>
 <script src="assets/ramadan.js?v=711a"></script>
   <script src="assets/ramadan-tools.js?v=719a" defer></script>
   <script src="assets/planner.js?v=754a" defer></script>
@@ -120,15 +122,28 @@
 <div class="install-toast" id="install-toast" hidden></div>
 <script>
 if ("serviceWorker" in navigator) {
-  var MYBUILD = "754";
+  var MYBUILD = "770";
   var busy = false;
+  var hadController = !!navigator.serviceWorker.controller;
+  /* لو نسخة جديدة خدت التحكم: نعمل ريفريش مرة واحدة بس (من غير حلقة) */
+  function reloadOnce() {
+    var now = Date.now();
+    var last = 0;
+    try { last = Number(sessionStorage.getItem('mishkah.reload.at') || 0); } catch (e) {}
+    if (now - last < 20000) return;
+    try { sessionStorage.setItem('mishkah.reload.at', String(now)); } catch (e) {}
+    location.reload();
+  }
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (hadController) reloadOnce();
+  });
   function checkUpdate() {
     if (busy) return;
     busy = true;
     fetch("sw.js?_u=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) {
       var m = /const BUILD = '(\d+)'/.exec(t);
       busy = false;
-      if (m && m[1] !== MYBUILD) { location.reload(); }
+      if (m && m[1] !== MYBUILD) { reloadOnce(); }
     }).catch(function () { busy = false; });
   }
   window.addEventListener("load", function () {
@@ -138,7 +153,8 @@ if ("serviceWorker" in navigator) {
       var warm = function () { if (reg.active) reg.active.postMessage({ type: "warm" }); };
       if (window.requestIdleCallback) requestIdleCallback(warm, { timeout: 6000 }); else setTimeout(warm, 5000);
     }).catch(function () {});
-    setTimeout(checkUpdate, 6000);
+    navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {});
+    setTimeout(checkUpdate, 4000);
   });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) checkUpdate(); });
   window.addEventListener("focus", checkUpdate);

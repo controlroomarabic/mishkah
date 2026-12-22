@@ -500,11 +500,127 @@ function renderQuranHub() {
   app.replaceChildren(page);
 }
 
+/* قسم «للأطفال» في صفحة قصص الأنبياء: كروت حلقات كرتون بمصغّراتها */
+function kidsBlock(kids, opts) {
+  const o = opts || {};
+  const box = el('section', 'anb-kids' + (o.bare ? ' is-bare' : ''));
+  if (!o.bare) {
+    const head = el('div', 'anb-kids-head');
+    head.appendChild(el('span', 'anb-kids-t', 'قصص الأنبياء للأطفال'));
+    head.appendChild(el('span', 'anb-kids-s', 'حلقات كرتون'));
+    box.appendChild(head);
+  }
+  /* أكتر من سلسلة: كل سلسلة بصفّها واسمها ومصدرها */
+  const list = (kids.series && kids.series.length) ? kids.series : [kids];
+  list.forEach((serie, si) => {
+    const sec = el('div', 'anb-kids-serie' + (si ? ' is-second' : ''));
+    const sh = el('div', 'anb-serie-head');
+    sh.appendChild(el('span', 'anb-serie-name', serie.name || ''));
+    if (serie.channel) sh.appendChild(el('span', 'anb-serie-ch', serie.channel));
+    sec.appendChild(sh);
+    sec.appendChild(kidsGrid(serie.items || []));
+    if (serie.source) {
+      const src = el('p', 'anb-kids-src');
+      src.appendChild(document.createTextNode('المصدر: ' + serie.source.name + ' · '));
+      const a = el('a', null, 'القناة على يوتيوب');
+      a.href = serie.source.url;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      src.appendChild(a);
+      sec.appendChild(src);
+    }
+    box.appendChild(sec);
+  });
+  return box;
+}
+
+/* شبكة كروت الحلقات لسلسلة واحدة */
+function kidsGrid(items) {
+  const grid = el('div', 'anb-kids-grid');
+  items.forEach((k) => {
+    const b = el('button', 'anb-kid');
+    b.type = 'button';
+    const th = el('span', 'anb-kid-th');
+    const im = document.createElement('img');
+    im.src = 'https://i.ytimg.com/vi/' + k.id + '/mqdefault.jpg';
+    im.alt = '';
+    im.loading = 'lazy';
+    im.decoding = 'async';
+    th.appendChild(im);
+    const pl = el('span', 'anb-kid-play');
+    pl.innerHTML = ICON.play;
+    th.appendChild(pl);
+    b.append(th, el('span', 'anb-kid-name', k.name));
+    b.setAttribute('aria-label', 'شاهد قصة ' + k.name);
+    b.addEventListener('click', () => {
+      if (typeof window.openClipPlayer === 'function') {
+        window.openClipPlayer({ k: 'yt', id: k.id, t: k.t || k.name, u: 'https://youtu.be/' + k.id });
+      }
+    });
+    grid.appendChild(b);
+  });
+  return grid;
+}
+
+/* صفحة «قصص الأنبياء للأطفال» لوحدها: نفس الحلقات الخمسة عشر بمشغّل الموقع */
+async function renderAnbiyaKids() {
+  view = { type: 'anbiya' };
+  document.title = 'قصص الأنبياء للأطفال — مشكاة';
+  const page = el('div', 'page');
+  page.appendChild(sectionHead('قصص الأنبياء للأطفال', 'حلقات كرتون للأطفال', '#/anbiya'));
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
+
+  let kids = null;
+  try { kids = await getJSON('data/anbiya/kids.json'); } catch (e) { kids = null; }
+  if (view.type !== 'anbiya') return;
+  const has = kids && ((kids.series && kids.series.length) || (kids.items && kids.items.length));
+  if (!has) {
+    page.appendChild(el('p', 'sr-note', 'مفيش حلقات متاحة دلوقتي.'));
+    return;
+  }
+  page.appendChild(kidsBlock(kids, { bare: true }));
+}
+
+/* صفحة قصص الأنبياء: مدخلين فوق بعض — الصوتيات والأطفال */
 async function renderAnbiya() {
   view = { type: 'anbiya' };
   document.title = 'قصص الأنبياء — مشكاة';
   const page = el('div', 'page');
   page.appendChild(sectionHead('قصص الأنبياء', '', '#/'));
+
+  const entries = [
+    { href: '#/anbiya/audio', t: 'قصص الأنبياء صوتيات', s: 'القصة كاملة صوتًا لكل نبي', art: 'assets/banners/orn-anbiya.svg' },
+    { href: '#/anbiya/kids', t: 'قصص الأنبياء للأطفال', s: 'حلقات كرتون للأطفال', art: 'assets/banners/orn-anbiya-kids.svg' },
+  ];
+  const stack = el('div', 'anb-entries');
+  entries.forEach((e) => {
+    const a = el('a', 'anb-entry');
+    a.href = e.href;
+    const im = document.createElement('img');
+    im.className = 'anb-entry-art';
+    im.src = e.art;
+    im.alt = '';
+    im.loading = 'lazy';
+    im.decoding = 'async';
+    const tx = el('span', 'anb-entry-tx');
+    tx.appendChild(el('span', 'anb-entry-t', e.t));
+    tx.appendChild(el('span', 'anb-entry-s', e.s));
+    const go = el('span', 'anb-entry-go', '‹');
+    a.append(im, tx, go);
+    stack.appendChild(a);
+  });
+  page.appendChild(stack);
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
+}
+
+/* قايمة الأنبياء الصوتية (كانت صفحة قصص الأنبياء قبل كده) */
+async function renderAnbiyaAudio() {
+  view = { type: 'anbiya' };
+  document.title = 'قصص الأنبياء صوتيات — مشكاة';
+  const page = el('div', 'page');
+  page.appendChild(sectionHead('قصص الأنبياء صوتيات', 'القصة كاملة صوتًا', '#/anbiya'));
 
   let data = null;
   try { data = await getJSON('data/anbiya/index.json'); } catch (e) { data = null; }
@@ -1364,7 +1480,7 @@ async function renderAnbiyaRead(id) {
   if (!it) { location.hash = '#/anbiya'; return; }
   document.title = 'قصة ' + it.name + ' — مشكاة';
   const page = el('div', 'page');
-  page.appendChild(sectionHead('قصة ' + it.name, 'قصة مصوّرة مكتوبة', '#/anbiya'));
+  page.appendChild(sectionHead('قصة ' + it.name, 'قصة مصوّرة مكتوبة', '#/anbiya/audio'));
   app.replaceChildren(page);
   window.scrollTo({ top: 0 });
 
@@ -2878,6 +2994,8 @@ function routeExtra(path, params) {
   if (path === '/pdf') { renderPdf(); return true; }
   if (path === '/offline') { renderOffline(); return true; }
   if (path.startsWith('/anbiya/read/')) { renderAnbiyaRead(path.slice('/anbiya/read/'.length)); return true; }
+  if (path === '/anbiya/audio') { renderAnbiyaAudio(); return true; }
+  if (path === '/anbiya/kids') { renderAnbiyaKids(); return true; }
   if (path === '/anbiya') { renderAnbiya(); return true; }
   if (path === '/seerah') { renderSeerahHub(); return true; }
   if (path === '/seerah/read') { renderSeerahRead(); return true; }
