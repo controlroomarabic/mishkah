@@ -223,6 +223,24 @@ if (document.body) {
 setTimeout(upgradeArtImgs, 60);
 setTimeout(upgradeArtImgs, 600);
 
+/* الكارت كله دوسة واحدة: الاسم والرسمة والمواقيت كلهم بيفتحوا الصفحة،
+   ما عدا الأزرار واللينكات اللي جوه الكارت (زي زرار الموقع) عشان تفضل شغالة لوحدها */
+function wireCardTap(card, href) {
+  card.classList.add('card-tap');
+  card.setAttribute('role', 'link');
+  card.setAttribute('tabindex', '0');
+  const go = () => { if (location.hash !== href) location.hash = href; };
+  card.addEventListener('click', (e) => {
+    const t = e.target;
+    if (t && t.closest && t.closest('a[href], button, input, select, textarea, [role="button"], [data-no-card-tap]')) return;
+    go();
+  });
+  card.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); go(); }
+  });
+  return card;
+}
+
 function prayerBigCard() {
   const card = el('div', 'big-card big-big pray-card');
   /* اسم الكارت فوق المواقيت، والمواقيت في النص، والرسمة تحت */
@@ -245,6 +263,8 @@ function prayerBigCard() {
   txt.appendChild(el('span', 'big-sub', 'الأذان · سنن الصلوات · أدعية قبل الصلاة وبعدها'));
   a.appendChild(txt);
   card.appendChild(a);
+  /* الكارت كله يتفتح من أي حتة فيه، الاسم فوق والمواقيت والرسمة */
+  wireCardTap(card, '#/prayer');
   const wrap = el('div', 'big-cards');
   wrap.appendChild(card);
   return wrap;

@@ -154,6 +154,7 @@
   const PLACE_KEY = 'quran.place.v1';
 
   window.__savedLoc = () => savedLoc();
+  window.__askPosition = () => askPosition();
   function savedLoc() {
     const v = store.get(LOC_KEY, null);
     return v && typeof v.lat === 'number' && typeof v.lon === 'number' ? v : null;
@@ -162,12 +163,23 @@
   function saveLoc(loc) { store.set(LOC_KEY, loc); }
 
   /* أفضل قراءة: بنسمع الموقع لحد ٢٠ ثانية، بنحتفظ بأدق قراءة، وبنقف بدري عند ٥ متر */
+  /* دقة الموقع زي ما الجهاز قالها بالظبط: من غير تقريب، وبأرقام عربية */
+  const accText = (a) => {
+    const s = String(a);
+    return ar(s.indexOf('.') > -1 ? s.replace(/\.(\d)\d+$/, '.$1').replace('.', '٫') : s);
+  };
+
+  /* قراءة سريعة: بناخد أول قراءة دقتها أحسن من ١٠ متر ونخلص على طول.
+     لو مفيش، بنسمع ٤ ثواني بالكتير وبنحتفظ بالقراءات اللي دقتها ١٥ متر أو أحسن ونعمل متوسطها.
+     الرقم المعروض هو دقة أحسن قراءة اتاخدت زي ما الجهاز قالها بالظبط، من غير تقريب ولا تصغير. */
   function askPosition() {
     return new Promise((resolve, reject) => {
       if (!navigator.geolocation) { reject(new Error('nogeo')); return; }
-      const MAX_MS = 20000;
-      const GOOD = 5;
-      let best = null;
+      const MAX_MS = 4000;
+      const GOOD = 10;
+      const KEEP = 15;
+      const kept = [];
+      let bestSingle = null;
       let watchId = null;
       let timer = null;
       let done = false;
@@ -177,19 +189,27 @@
         done = true;
         if (watchId !== null) { try { navigator.geolocation.clearWatch(watchId); } catch (e) {} }
         if (timer) clearTimeout(timer);
-        if (best) resolve(best); else reject(lastErr || new Error('nofix'));
+        const set = kept.length ? kept : (bestSingle ? [bestSingle] : []);
+        if (!set.length) { reject(lastErr || new Error('nofix')); return; }
+        const lat = set.reduce((t, r) => t + r.lat, 0) / set.length;
+        const lon = set.reduce((t, r) => t + r.lon, 0) / set.length;
+        const acc = set.reduce((m, r) => Math.min(m, r.acc), Infinity);
+        resolve({ lat, lon, acc, at: Date.now(), reads: set.length });
       };
       const take = (pos) => {
-        /* الرقم زي ما الجهاز قاله بالظبط (بنقرّب لفوق عشان ما ندّعيش دقة أعلى من الحقيقي) */
-        const acc = Math.ceil(pos.coords.accuracy || 0);
+        const acc = pos.coords.accuracy || 0;
+        if (!(acc > 0)) return;
         const cand = { lat: pos.coords.latitude, lon: pos.coords.longitude, acc, at: Date.now() };
-        if (!best || cand.acc < best.acc) best = cand;
-        if (best.acc <= GOOD) finish();
+        if (!bestSingle || cand.acc < bestSingle.acc) bestSingle = cand;
+        if (acc <= KEEP) {
+          kept.push(cand);
+          if (acc < GOOD) finish();
+        }
       };
       try {
         watchId = navigator.geolocation.watchPosition(take, (err) => {
           lastErr = err;
-          if (!best && err && err.code === 1) finish();   /* الإذن مرفوض: مفيش فايدة من الانتظار */
+          if (!bestSingle && err && err.code === 1) finish();   /* الإذن مرفوض: مفيش فايدة من الانتظار */
         }, { enableHighAccuracy: true, maximumAge: 0, timeout: MAX_MS });
       } catch (e) { reject(e); return; }
       timer = setTimeout(finish, MAX_MS);
@@ -684,7 +704,7 @@
       head.appendChild(el('span', 'pt-place-coords', coordsText(loc.lat, loc.lon)));
       if (loc.acc) {
         const when = loc.at ? ' · آخر تحديث ' + fmtTime(loc.at) : '';
-        head.appendChild(el('span', 'pt-place-acc', 'دقة الموقع ±' + ar(Math.round(loc.acc)) + ' متر' + when));
+        head.appendChild(el('span', 'pt-place-acc', 'دقة الموقع ±' + accText(loc.acc) + ' متر' + when));
       }
 
       if (loc.acc && loc.acc > 30) {
@@ -692,7 +712,6 @@
       }
 
       /* رقم الإصدار: صغير وهادي، عشان نعرف أي بيلد شغال على التليفون */
-      if (window.MYBUILD) head.appendChild(el('span', 'pt-place-ver', 'إصدار ' + ar(String(window.MYBUILD))));
 
       /* فتح نفس الإحداثيات على الخريطة عشان يتأكد بنفسه */
       const mapA = el('a', 'pt-place-map', 'افتح على الخريطة');
@@ -1160,11 +1179,14 @@
     wrap.appendChild(head);
 
     const row = el('div', 'hp-row');
+    /* بعد العشاء مفيش صلاة جاية النهاردة: بنعلّم فجر بكرة عشان الكارت يفضل حيّ */
+    const tmrFajr = next ? null : timesFor(loc.lat, loc.lon, new Date(now.getTime() + 86400000)).fajr;
     [['fajr', 'الفجر'], ['dhuhr', 'الظهر'], ['asr', 'العصر'], ['maghrib', 'المغرب'], ['isha', 'العشاء']].forEach(([k, label]) => {
-      const c = el('span', 'hp-cell' + (next && next.label === label ? ' is-next' : ''));
+      const isNext = (next && next.label === label) || (!next && k === 'fajr');
+      const c = el('span', 'hp-cell' + (isNext ? ' is-next' : ''));
       c.dataset.k = k;
       c.appendChild(el('span', 'hp-name', dhuhrLabel(k, label)));
-      c.appendChild(el('span', 'hp-time', fmtTime(pt[k])));
+      c.appendChild(el('span', 'hp-time', fmtTime((!next && k === 'fajr') ? tmrFajr : pt[k])));
       row.appendChild(c);
     });
     wrap.appendChild(row);
