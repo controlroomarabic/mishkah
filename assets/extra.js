@@ -275,6 +275,11 @@ function renderHome() {
   document.title = 'مشكاة — القرآن الكريم';
   const page = el('div', 'page home');
 
+  /* شريحتا التاريخ (ميلادي/هجري) تحت الهيدر — كل واحدة بتفتح تقويم شهر */
+  if (typeof window.dateCard === 'function') {
+    try { page.appendChild(window.dateCard()); } catch (err) { /* ignore */ }
+  }
+
   /* كارت الصلاة أول كارت في الصفحة، والمواقيت بقت جواه فوق والرسمة تحتها أصغر */
   page.appendChild(prayerBigCard());
 
@@ -410,7 +415,7 @@ function renderHome() {
 
   /* ترتيب الكروت الصغيرة العشرة زي ما اتحدد: أول واحد في آخر الصف الأول (يمين) */
   page.appendChild(ornGrid([
-    { href: '#/quran/read', label: 'فهرس السور', icon: 'quran', img: 'assets/banners/orn-quran.svg' },
+    { href: '#/quran/index', label: 'فهرس السور', icon: 'quran', img: 'assets/banners/orn-quran.svg' },
     { href: '#/search', label: 'بحث في القرآن', icon: 'tafsir', img: 'assets/banners/orn-tafsir.svg' },
     { href: '#/qibla', label: 'القبلة', icon: 'qibla', img: 'assets/banners/orn-qibla.svg' },
     { href: '#/adhkar', label: 'الأذكار', icon: 'adhkar', img: 'assets/banners/orn-adhkar.svg' },
@@ -2958,6 +2963,378 @@ async function renderShaarawySura(n) {
   window.scrollTo({ top: 0 });
 }
 
+
+
+/* ---------- فهرس صور المصحف: كل صفحة مربّع، والدوسة بتفتح الصورة ---------- */
+let MUSHAF = null;
+function loadMushaf(cb) {
+  if (MUSHAF) { cb(MUSHAF); return; }
+  fetch('data/mushaf.json', { cache: 'force-cache' }).then((r) => r.json()).then((d) => {
+    MUSHAF = d; cb(d);
+  }).catch(() => { cb(null); });
+}
+
+const JUZ_WORDS = ['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر','الثالث عشر','الرابع عشر','الخامس عشر','السادس عشر','السابع عشر','الثامن عشر','التاسع عشر','العشرون','الحادي والعشرون','الثاني والعشرون','الثالث والعشرون','الرابع والعشرون','الخامس والعشرون','السادس والعشرون','السابع والعشرون','الثامن والعشرون','التاسع والعشرون','الثلاثون'];
+
+
+const JUZ_START = [[1,1],[2,142],[2,253],[3,93],[4,24],[4,148],[5,82],[6,111],[7,88],[8,41],[9,93],[11,6],[12,53],[15,1],[16,1],[18,75],[21,1],[23,1],[25,21],[27,56],[29,46],[33,31],[36,28],[39,32],[41,47],[46,1],[51,31],[58,1],[67,1],[78,1]];
+function surahVerses(n) {
+  const list = (meta && meta.surahs) ? meta.surahs : [];
+  return (list[n - 1] && list[n - 1].verses) || 0;
+}
+function juzEndAyah(j) {
+  if (j >= 30) return [114, surahVerses(114)];
+  const [s2, a2] = JUZ_START[j];            /* بداية الجزء اللي بعده */
+  if (a2 > 1) return [s2, a2 - 1];          /* الجزء بينتهي قبل بداية اللي بعده بآية */
+  return [s2 - 1, surahVerses(s2 - 1)];     /* اللي بعده بيبدأ سورة جديدة => نهاية السورة اللي قبلها */
+}
+function surahNameOf(n) {
+  const list = (meta && meta.surahs) ? meta.surahs : [];
+  return (list[n - 1] && list[n - 1].name) || '';
+}
+/* (سورة، آية) -> صفحة */
+function pageOfAyah(d, s2, a2) {
+  if (!d || !d.pages) return null;
+  for (let i = 0; i < d.pages.length; i++) {
+    const r = d.pages[i];
+    if (r.s === s2 && r.a != null && r.a >= a2) return r.p;
+    if (r.s > s2) return r.p;
+  }
+  return null;
+}
+function normAr(t) {
+  return String(t || '').replace(/[أإآٱ]/g, 'ا').replace(/[ىي]/g, 'ي').replace(/ة/g, 'ه').replace(/^ال/, '').replace(/\s+/g, '');
+}
+function surahByName(q) {
+  const list = (meta && meta.surahs) ? meta.surahs : [];
+  const key = normAr(q);
+  if (!key) return 0;
+  for (const s2 of list) if (normAr(s2.name) === key) return s2.n;
+  for (const s2 of list) if (normAr(s2.name).indexOf(key) > -1) return s2.n;
+  return 0;
+}
+function surahNameAt(d, p) {
+  const list = (meta && meta.surahs) ? meta.surahs : [];
+  const rec = d && d.pages ? d.pages[p - 1] : null;
+  const n = rec ? rec.s : 1;
+  return (list[n - 1] && list[n - 1].name) || '';
+}
+
+function juzRanges(d) {
+  const jp = (d && d.juz) ? d.juz.slice() : [];
+  const total = (d && d.count) || 827;
+  return jp.map((p0, i) => {
+    const p1 = (i + 1 < jp.length) ? jp[i + 1] - 1 : total;
+    return { j: i + 1, from: p0, to: p1 };
+  });
+}
+
+/* ---------- فهرس الصور: ٣٠ جزءًا، كل مربّع جزء ---------- */
+function renderQuranIndex() {
+  document.title = 'فهرس الصور — مشكاة';
+  const page = el('div', 'page');
+  const head = sectionHead('فهرس الصور', 'المصحف كله ٣٠ جزءًا — اضغط على الجزء تفتح صفحاته', '#/');
+  const h1 = head.querySelector('h1');
+  const headline = el('div', 'qidx-headline');
+  h1.replaceWith(headline);
+  headline.appendChild(h1);
+
+  /* السورة اللي في السياق: آخر صفحة اتفتحت، أو الفاتحة أول مرة */
+  const sbox = el('div', 'qidx-search');
+  const ctx = document.createElement('select');
+  ctx.className = 'qidx-ctx';
+  ctx.setAttribute('aria-label', 'السورة');
+  (meta && meta.surahs ? meta.surahs : []).forEach((s2) => {
+    const o = document.createElement('option');
+    o.value = String(s2.n);
+    o.textContent = s2.name;
+    ctx.appendChild(o);
+  });
+  ctx.value = String(qctx || 1);
+  const sinput = document.createElement('input');
+  sinput.type = 'number';
+  sinput.min = '1';
+  sinput.inputMode = 'numeric';
+  sinput.className = 'qidx-search-in';
+  sinput.placeholder = 'رقم الآية';
+  sinput.setAttribute('aria-label', 'رقم الآية');
+  const serr = el('p', 'qidx-search-err', '');
+  sbox.append(ctx, sinput);
+  head.appendChild(sbox);
+  head.appendChild(serr);
+  page.appendChild(head);
+
+  let typedTimer = null;
+  const openAyah = () => {
+    const sn = +ctx.value || 1;
+    const ay = +String(sinput.value || '').replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[^0-9]/g, '');
+    serr.textContent = '';
+    if (!ay) return;
+    loadMushaf((d) => {
+      if (!d) { serr.textContent = 'الفهرس مش محمّل، جرّب تاني.'; return; }
+      const pg = pageOfAyah(d, sn, ay);
+      if (pg) { openPageViewer(pg); return; }
+      serr.textContent = 'سورة ' + surahNameOf(sn) + ' مفيهاش آية ' + toAr(ay) + '.';
+    });
+  };
+  sinput.addEventListener('input', () => {
+    if (typedTimer) clearTimeout(typedTimer);
+    typedTimer = setTimeout(openAyah, 550);     /* بيفتح لوحده من غير زرار */
+  });
+  sinput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); if (typedTimer) clearTimeout(typedTimer); openAyah(); }
+  });
+  ctx.addEventListener('change', () => { qctx = +ctx.value || 1; if (String(sinput.value || '').trim()) openAyah(); });
+  window.__qctxChip = ctx;
+
+  const grid = el('div', 'juz-grid');
+  page.appendChild(grid);
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
+
+  loadMushaf((d) => {
+    if (!d) { grid.appendChild(el('p', 'muted-line', 'تعذّر تحميل الفهرس. جرّب تاني.')); return; }
+    const ranges = juzRanges(d);
+    const io = ('IntersectionObserver' in window) ? new IntersectionObserver((es) => {
+      es.forEach((e) => { if (!e.isIntersecting) return; const im = e.target; if (im.dataset.src) { im.src = im.dataset.src; delete im.dataset.src; } io.unobserve(im); });
+    }, { rootMargin: '300px 0px' }) : null;
+    ranges.forEach((r) => {
+      const a = el('a', 'juz-tile');
+      a.href = '#/quran/index/j/' + r.j;
+      const art = el('span', 'juz-art');
+      const img = document.createElement('img');
+      img.alt = 'الجزء ' + JUZ_WORDS[r.j - 1];
+      img.width = 150; img.height = 212;
+      img.loading = 'lazy'; img.decoding = 'async';
+      img.dataset.src = 'assets/thumbs/p' + r.from + '.webp';
+      img.addEventListener('load', () => img.classList.add('is-loaded'));
+      art.appendChild(img);
+      const name = el('span', 'juz-name', 'الجزء ' + JUZ_WORDS[r.j - 1]);
+      const st = JUZ_START[r.j - 1];
+      const en = juzEndAyah(r.j);
+      const label = (st[0] === en[0])
+        ? 'سورة ' + surahNameOf(st[0]) + ' آية ' + toAr(st[1]) + ' إلى آية ' + toAr(en[1])
+        : 'من سورة ' + surahNameOf(st[0]) + ' آية ' + toAr(st[1]) + ' إلى سورة ' + surahNameOf(en[0]) + ' آية ' + toAr(en[1]);
+      a.append(art, name, el('span', 'juz-range', label));
+      grid.appendChild(a);
+      if (io) io.observe(img); else img.src = img.dataset.src;
+    });
+  });
+}
+
+/* ---------- صفحات جزء واحد ---------- */
+function renderJuzPages(jn) {
+  const n = Math.min(30, Math.max(1, +jn || 1));
+  document.title = 'الجزء ' + JUZ_WORDS[n - 1] + ' — مشكاة';
+  const page = el('div', 'page');
+  page.appendChild(sectionHead('الجزء ' + JUZ_WORDS[n - 1], '', '#/quran/index'));
+  const grid = el('div', 'qidx-grid');
+  page.appendChild(grid);
+  app.replaceChildren(page);
+  window.scrollTo({ top: 0 });
+
+  loadMushaf((d) => {
+    if (!d) return;
+    const r = juzRanges(d)[n - 1];
+    const sub = document.querySelector('.section-head .sh-sub, .sh-sub');
+    if (sub) {
+      const st = JUZ_START[n - 1];
+      const en = juzEndAyah(n);
+      sub.textContent = (st[0] === en[0])
+        ? 'سورة ' + surahNameOf(st[0]) + ' آية ' + toAr(st[1]) + ' إلى آية ' + toAr(en[1])
+        : 'من سورة ' + surahNameOf(st[0]) + ' آية ' + toAr(st[1]) + ' إلى سورة ' + surahNameOf(en[0]) + ' آية ' + toAr(en[1]);
+    }
+    const io = ('IntersectionObserver' in window) ? new IntersectionObserver((es) => {
+      es.forEach((e) => { if (!e.isIntersecting) return; const im = e.target; if (im.dataset.src) { im.src = im.dataset.src; delete im.dataset.src; } io.unobserve(im); });
+    }, { rootMargin: '400px 0px' }) : null;
+    const list = d.pages.filter((x) => x.p >= r.from && x.p <= r.to);
+    list.forEach((rec) => {
+      const a = el('a', 'qidx-tile qidx-page');
+      a.href = '#/quran/index';
+      const th = el('span', 'qidx-thumb');
+      const img = document.createElement('img');
+      img.alt = 'صورة ' + rec.p;
+      img.width = 150; img.height = 212;
+      img.loading = 'lazy'; img.decoding = 'async';
+      img.dataset.src = 'assets/thumbs/p' + rec.p + '.webp';
+      img.addEventListener('load', () => img.classList.add('is-loaded'));
+      th.appendChild(img);
+      th.appendChild(el('span', 'qidx-pnum', toAr(rec.p)));
+      a.appendChild(th);
+      a.addEventListener('click', (e) => { e.preventDefault(); openPageViewer(rec.p); });
+      grid.appendChild(a);
+      if (io) io.observe(img); else img.src = img.dataset.src;
+    });
+  });
+}
+
+/* ---------- عارض صور المصحف: الصفحة كاملة، تكبير، وسحب على كل المصحف ---------- */
+let qview = null;
+let qctx = 1;
+function openPageViewer(startPage) {
+  if (qview) { qview.remove(); qview = null; }
+  const total = (MUSHAF && MUSHAF.count) || 827;
+  let cur = Math.min(total, Math.max(1, +startPage || 1));
+
+  const wrap = el('div', 'qview');
+  wrap.setAttribute('role', 'dialog');
+  wrap.setAttribute('aria-modal', 'true');
+  wrap.setAttribute('aria-label', 'عارض صفحات المصحف');
+
+  const bar = el('div', 'qview-bar');
+  const back = el('button', 'qview-back');
+  back.type = 'button';
+  back.setAttribute('aria-label', 'رجوع إلى الفهرس');
+  back.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>رجوع</span>';
+  const t = el('span', 'qview-t', '');
+  const rd = el('button', 'qview-read', 'اقرأ');
+  rd.type = 'button';
+  bar.append(back, t, rd);
+
+  const stage = el('div', 'qview-stage');
+  const frame = el('div', 'qview-frame');
+  const img = document.createElement('img');
+  img.className = 'qview-img';
+  img.decoding = 'async';
+  img.draggable = false;
+  frame.appendChild(img);
+  stage.appendChild(frame);
+  wrap.append(bar, stage);
+
+  const prevOverflow = document.body.style.overflow;
+  document.body.appendChild(wrap);
+  document.body.classList.add('qview-open');
+  document.body.style.overflow = 'hidden';
+  qview = wrap;
+
+  let scale = 1, tx = 0, ty = 0, baseW = 0, baseH = 0, raf = 0;
+
+  /* الصورة بتتقاس على قد الشاشة بالظبط: أقصى عرض/طول للمسرح ناقص هامش صغير */
+  const fit = () => {
+    const pad = 8;
+    const sw = Math.max(80, stage.clientWidth - pad * 2);
+    const sh = Math.max(80, stage.clientHeight - pad * 2);
+    const iw = img.naturalWidth || 700, ih = img.naturalHeight || 992;
+    const k = Math.min(sw / iw, sh / ih);
+    baseW = Math.max(40, Math.floor(iw * k));
+    baseH = Math.max(40, Math.floor(ih * k));
+    frame.style.width = baseW + 'px';
+    frame.style.height = baseH + 'px';
+    img.style.width = baseW + 'px';
+    img.style.height = baseH + 'px';
+  };
+  const paint = () => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      frame.style.transform = 'translate3d(' + Math.round(tx) + 'px,' + Math.round(ty) + 'px,0) scale(' + scale + ')';
+    });
+  };
+  const clampT = () => {
+    const mx = Math.max(0, (baseW * (scale - 1)) / 2);
+    const my = Math.max(0, (baseH * (scale - 1)) / 2);
+    tx = Math.min(mx, Math.max(-mx, tx));
+    ty = Math.min(my, Math.max(-my, ty));
+  };
+  const resetT = () => { scale = 1; tx = 0; ty = 0; frame.style.transition = ''; paint(); };
+
+  const recOf = (p) => {
+    if (!MUSHAF) return { p: p, s: 1, k: p, t: p, j: 1 };
+    return MUSHAF.pages[p - 1] || { p: p, s: 1, k: p, t: p, j: 1 };
+  };
+  const surahName = (n) => {
+    const list = (meta && meta.surahs) ? meta.surahs : [];
+    return (list[n - 1] && list[n - 1].name) || '';
+  };
+  const prefetch = (p) => { if (p >= 1 && p <= total) { const i = new Image(); i.src = 'assets/pages/p' + p + '.webp'; } };
+
+  img.onload = () => {
+    fit();
+    paint();
+    img.classList.add('is-loaded');
+  };
+  const show = (p) => {
+    cur = Math.min(total, Math.max(1, p));
+    const r = recOf(cur);
+    qctx = r.s;
+    if (window.__qctxChip) { window.__qctxChip.value = String(r.s); }
+    t.textContent = 'سورة ' + surahName(r.s) + ' · صورة ' + toAr(r.k) + ' من ' + toAr(r.t);
+    scale = 1; tx = 0; ty = 0;
+    img.classList.remove('is-loaded');
+    img.src = 'assets/pages/p' + cur + '.webp';
+    img.alt = 'صورة ' + cur;
+    prefetch(cur + 1); prefetch(cur - 1);
+  };
+
+  let histPushed = false;
+  const onPop = () => { histPushed = false; close(true); };
+  const close = (fromPop) => {
+    if (!qview) return;
+    qview.remove(); qview = null;
+    document.body.classList.remove('qview-open');
+    document.body.style.overflow = prevOverflow;
+    document.removeEventListener('keydown', onKey);
+    window.removeEventListener('popstate', onPop);
+    window.removeEventListener('resize', onResize);
+    window.__qview = null;
+    if (!fromPop && histPushed) { histPushed = false; history.back(); }
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); close(); }
+    else if (e.key === 'ArrowLeft') show(cur + 1);
+    else if (e.key === 'ArrowRight') show(cur - 1);
+  };
+  const onResize = () => { if (qview) { fit(); resetT(); } };
+  document.addEventListener('keydown', onKey);
+  window.addEventListener('popstate', onPop);
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', onResize);
+  back.addEventListener('click', () => close());
+  rd.addEventListener('click', () => { const n = recOf(cur).s; close(); location.hash = '#/s/' + n; });
+
+  /* زرار الرجوع بتاع الموبايل يقفل العارض مش الصفحة */
+  try { history.pushState({ mishkahQview: 1 }, ''); histPushed = true; } catch (_) {}
+
+  let sx = 0, sy = 0, dx = 0, dy = 0, pinch = 0, startScale = 1, lastTap = 0, moved = false;
+  stage.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) {
+      pinch = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY) || 1;
+      startScale = scale;
+    } else if (e.touches.length === 1) {
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; dy = 0; moved = false;
+      const now = Date.now();
+      if (now - lastTap < 300 && scale === 1) { scale = 2; paint(); }
+      else if (now - lastTap < 300 && scale > 1) { scale = 1; tx = 0; ty = 0; paint(); }
+      lastTap = now;
+    }
+  }, { passive: true });
+  stage.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 2 && pinch) {
+      const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      scale = Math.min(4, Math.max(1, startScale * (d / pinch)));
+      clampT(); paint();
+      e.preventDefault();
+    } else if (e.touches.length === 1) {
+      dx = e.touches[0].clientX - sx; dy = e.touches[0].clientY - sy;
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) moved = true;
+      if (scale > 1) { tx += (e.touches[0].clientX - sx); ty += (e.touches[0].clientY - sy); sx = e.touches[0].clientX; sy = e.touches[0].clientY; clampT(); paint(); e.preventDefault(); }
+    }
+  }, { passive: false });
+  stage.addEventListener('touchend', () => {
+    if (scale <= 1.02 && moved && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx < 0) show(cur + 1); else show(cur - 1);
+    }
+    if (scale < 1.05) { scale = 1; tx = 0; ty = 0; paint(); }
+    pinch = 0;
+  });
+  stage.addEventListener('touchcancel', () => { pinch = 0; });
+
+  show(cur);
+  fit();
+  window.__qview = { next: () => show(cur + 1), prev: () => show(cur - 1), go: show, cur: () => cur, close: close, total: total, fit: fit, scale: () => scale };
+}
+window.openPageViewer = openPageViewer;
+
 function routeExtra(path, params) {
   if (!path.startsWith('/downloads')) document.body.classList.remove('is-downloads');
   const mh = document.getElementById('masthead');
@@ -2973,6 +3350,9 @@ function routeExtra(path, params) {
   if (path === '/') { renderHome(); return true; }
   if (path === '/quran') { renderQuranHub(); return true; }
   if (path === '/quran/read') { renderIndex(); return true; }
+  if (path === '/quran/index') { renderQuranIndex(); return true; }
+  let jz = path.match(/^\/quran\/index\/j\/(\d{1,2})$/);
+  if (jz) { renderJuzPages(+jz[1]); return true; }
   if (path === '/hadith') { renderHadithHub(); return true; }
   if (path === '/hadith/read') { renderHadithCollections(); return true; }
   if (path === '/adhkar') { renderAdhkarHub(); return true; }
@@ -3683,38 +4063,30 @@ document.addEventListener('click', (e) => {
 /* زرار التطبيق ثابت في الهيدر — مفيش نقل ولا إخفاء */
 
 
-/* ---------- الثيمات الخمسة ---------- */
+/* ---------- الثيمات: اتنين بس — كحلي وبني دافي ---------- */
 const SKINS = [
-  { k: 'navy', label: 'كحلي', dot: '#0b1220' },
-  { k: 'wine', label: 'نبيتي', dot: '#2a0c18' },
-  { k: 'emerald', label: 'أخضر زمردي', dot: '#0b2f27' },
-  { k: 'amethyst', label: 'بنفسجي', dot: '#201139' },
-  { k: 'charcoal', label: 'أسود فحمي', dot: '#16191c' },
-  { k: 'parchment', label: 'رَقّ فضي', dot: '#c9ced2' },
-  { k: 'olive', label: 'زيتي', dot: '#181e0f' },
-  { k: 'onyx', label: 'أسود خالص', dot: '#000000' },
-  { k: 'white', label: 'أبيض', dot: '#ffffff' },
-  /* ثمانية ألوان من بالِتات محمود */
-  { k: 'bronze', label: '١ · أسود وذهبي برونزي', dot: '#c5a15b' },
-  { k: 'royal', label: '٢ · كحلي ملكي', dot: '#54c8e8' },
-  { k: 'violet', label: '٣ · بنفسجي وردي', dot: '#e56baa' },
-  { k: 'teal', label: '٤ · زمردي وتركواز', dot: '#18a6a0' },
-  { k: 'steel', label: '٥ · رمادي فضي', dot: '#aeb8c2' },
-  { k: 'garnet', label: '٦ · نبيتي داكن', dot: '#a3223d' },
-  { k: 'copper', label: '٧ · نحاسي برتقالي', dot: '#f07827' },
-  { k: 'ivory', label: '٨ · عاجي شامبين', dot: '#f2e9d8' },
+  { k: 'navy', label: 'كحلي وذهبي', dot: '#0b1220' },
+  { k: 'brown', label: 'بني دافي وذهبي', dot: '#4a3319' },
 ];
 function getSkin() {
-  try { return localStorage.getItem('mishkah.skin') || 'navy'; } catch (e) { return 'navy'; }
+  /* ألوان قديمة متسجّلة على الجهاز (onyx/emerald/…) بترجع لكحلي — مفيش غير اتنين */
+  try { return localStorage.getItem('mishkah.skin') === 'brown' ? 'brown' : 'navy'; } catch (e) { return 'navy'; }
 }
 function applySkin(k) {
-  if (!k || k === 'navy') document.documentElement.removeAttribute('data-skin');
-  else document.documentElement.setAttribute('data-skin', k);
+  if (k !== 'brown') k = 'navy';
+  const root = document.documentElement;
+  /* بنكتب اللون صريح دايمًا (navy أو brown) — مفيش حالة "من غير سكين" تسيب أثر قديم */
+  root.setAttribute('data-skin', k);
   try { localStorage.setItem('mishkah.skin', k); } catch (e) {}
-  /* رَقّ ذهبي وضع فاتح، والباقي غامق */
-  const wantLight = k === 'parchment' || k === 'white' || k === 'ivory';
-  if (typeof setTheme === 'function') setTheme(wantLight ? 'light' : 'dark', { manual: true });
-  else setTimeout(() => { if (typeof setTheme === 'function') setTheme(wantLight ? 'light' : 'dark', { manual: true }); }, 400);
+  if (typeof setTheme === 'function') setTheme('dark', { manual: true });
+  else setTimeout(() => { if (typeof setTheme === 'function') setTheme('dark', { manual: true }); }, 400);
+  /* إعادة بناء الصفحة الحالية باللون الجديد: الكروت بتترسم من الأول فمفيش لون قديم فاضل */
+  setTimeout(function () {
+    try { window.dispatchEvent(new HashChangeEvent('hashchange')); } catch (e) { try { location.reload(); } catch (e2) {} }
+    try { if (typeof window.paintThemeArt === 'function') window.paintThemeArt(); } catch (e) {}
+    /* دفعة إعادة رسم بعد ما الستايل الجديد يتطبق */
+    void root.offsetHeight;
+  }, 40);
 }
 function themeSheet() {
   let sheet = document.getElementById('skin-sheet');
@@ -3741,20 +4113,6 @@ function themeSheet() {
     });
     card.appendChild(row);
   });
-  const dayRow = el('button', 'skin-row');
-  dayRow.type = 'button';
-  dayRow.dataset.skin = 'day';
-  const d2 = el('span', 'skin-dot');
-  d2.style.background = '#f2e9d5';
-  dayRow.appendChild(d2);
-  dayRow.appendChild(el('span', 'skin-lb', 'وضع نهاري (فاتح)'));
-  dayRow.appendChild(el('span', 'skin-check', '✓'));
-  dayRow.addEventListener('click', () => {
-    setTheme('light', { manual: true });
-    paintSkinRows(sheet);
-    setTimeout(() => { sheet.hidden = true; }, 220);
-  });
-  card.appendChild(dayRow);
   scrim.addEventListener('click', () => { sheet.hidden = true; });
   sheet.appendChild(scrim);
   sheet.appendChild(card);
@@ -3763,10 +4121,9 @@ function themeSheet() {
 }
 function paintSkinRows(sheet) {
   const cur = getSkin();
-  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
   sheet.querySelectorAll('.skin-row').forEach((r) => {
     const k = r.dataset.skin;
-    const on = k === 'day' ? isLight : (!isLight && k === cur);
+    const on = k === cur;
     r.classList.toggle('is-on', on);
     const c = r.querySelector('.skin-check');
     if (c) c.style.visibility = on ? 'visible' : 'hidden';
@@ -3975,3 +4332,45 @@ function applySignature() { applySheen(); applyIconSheen(); }  /* اللمعة �
 /* شغّل التحميل المسبق بعد ما الصفحة تخلص تحميل */
 if (document.readyState === 'complete') setTimeout(prefetchBigLists, 1200);
 else window.addEventListener('load', function () { setTimeout(prefetchBigLists, 1200); });
+
+/* ---------- تنبيه نسخة جديدة جوه تطبيق الأندرويد (APK) ---------- */
+(function () {
+  var APP = window.__MISHKAH_APP;
+  if (!APP && typeof window.MishkahApp !== 'undefined' && window.MishkahApp) {
+    /* نسخ التطبيق القديمة مفيهاش رقم نسخة جوه الصفحة، وآخر نسخة قديمة كانت ٤ */
+    APP = { versionCode: 4, versionName: 'legacy' };
+  }
+  if (!APP || !APP.versionCode) return;
+  var KEY = 'mishkah.appUpdate.skip';
+  function showBar(v) {
+    if (document.querySelector('.app-update-bar')) return;
+    var bar = el('div', 'app-update-bar');
+    var txt = el('span', 'aub-t', 'فيه نسخة جديدة من مشكاة');
+    var btn = el('a', 'aub-btn', 'تحميل');
+    btn.href = v.apk || 'app/mishkah.apk';
+    btn.setAttribute('rel', 'noopener');
+    var x = el('button', 'aub-x', '✕');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'إخفاء');
+    x.addEventListener('click', function () {
+      try { localStorage.setItem(KEY, String(v.versionCode)); } catch (e) { }
+      bar.remove();
+      document.body.classList.remove('has-app-update');
+    });
+    bar.append(txt, btn, x);
+    document.body.insertBefore(bar, document.body.firstChild);
+    document.body.classList.add('has-app-update');
+  }
+  function check() {
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (v) {
+        if (!v || !v.versionCode) return;
+        if (v.versionCode <= APP.versionCode) return;
+        try { if (localStorage.getItem(KEY) === String(v.versionCode)) return; } catch (e) { }
+        showBar(v);
+      })
+      .catch(function () { });
+  }
+  setTimeout(check, 2200);
+})();

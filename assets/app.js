@@ -106,10 +106,8 @@ function nextSwitchAt(now) {
 }
 
 function wantedTheme() {
-  const until = store.get(THEME_MANUAL_UNTIL, 0) || 0;
-  const manual = store.get('quran.theme.manual', null);
-  if (manual && until && Date.now() < until) return manual;
-  return themeByClock();
+  /* الموقع بقى غامق دايمًا: مفيش تبديل تلقائي مع الساعة، واللونين (كحلي/بني) الاتنين غامقين */
+  return 'dark';
 }
 
 function setTheme(name, opts) {
@@ -1763,10 +1761,7 @@ function wireAdminWord() {
 
 function wireChrome() {
   wireAdminWord();
-  $('#theme-toggle').addEventListener('click', () => {
-    const now = document.documentElement.getAttribute('data-theme');
-    setTheme(now === 'dark' ? 'light' : 'dark', { manual: true });
-  });
+  /* زرار الدايرة في الهيدر بيبدّل اللون (extra.js: themeBtnGhost) — مش بيعمل حاجة تانية هنا */
   $('#fs-minus').addEventListener('click', () => { fontIndex--; applyFont(); });
   $('#fs-plus').addEventListener('click', () => { fontIndex++; applyFont(); });
 

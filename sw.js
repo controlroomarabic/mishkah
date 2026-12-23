@@ -4,7 +4,7 @@
    النسخة الجديدة بتشتغل على طول (skipWaiting + clients.claim)، والكاش القديم بيتمسح،
    والـHTML والبيانات بيجيبوا من الشبكة الأول. */
 
-const BUILD = '772';
+const BUILD = '818';
 const SHELL = 'quran-shell-v' + BUILD;
 const AUDIO = 'quran-audio-v1';
 const V = '?v=' + BUILD;
@@ -48,7 +48,7 @@ const AUDIO_HOSTS = [
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL);
-    await Promise.all(SHELL_FILES.map((f) => cache.add(f).catch(() => null)));
+    await Promise.all(SHELL_FILES.map((f) => cache.add(new Request(f, { cache: 'reload' })).catch(() => null)));
     await self.skipWaiting();
   })());
 });

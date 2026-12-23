@@ -346,15 +346,17 @@
   }
 
 
-  /* ---------- تنبيهات الصلاة: قبل الأذان ٥ دقائق · الأذان · بعده ٥ دقائق ---------- */
+  /* ---------- تنبيهات الصلاة: إشعار قبل الأذان ١٠ دقايق، وإشعار بعده ١٠ دقايق.
+     عند الأذان نفسه مفيش إشعار خالص — بيتشغّل الأذان بس. ---------- */
 
   const ALERT_KEY = 'prayer.alerts';
   const ALERT_KINDS = [
-    { id: 'pre', offset: -10, label: 'استعد للصلاة',
+    { id: 'pre', offset: -10, notify: true, label: 'استعد للصلاة',
       title: (l) => `${l} بعد ١٠ دقايق`, body: 'استعد للصلاة', vibe: [120, 80, 120] },
-    { id: 'now', offset: 0, label: 'الصلاة',
+    /* عند الأذان: مفيش إشعار (notify: false) — بس الأذان بيتشغّل */
+    { id: 'now', offset: 0, notify: false, label: 'الأذان',
       title: (l) => `حان وقت الصلاة — ${l}`, body: 'الصلاة', vibe: [320, 120, 320, 120, 320] },
-    { id: 'post', offset: 10, label: 'تقبل الله',
+    { id: 'post', offset: 10, notify: true, label: 'تقبل الله',
       title: (l) => `${l} من ١٠ دقايق`, body: 'تقبل الله', vibe: [600] },
   ];
 
@@ -436,12 +438,19 @@
       dir: 'rtl',
       lang: 'ar',
     };
-    try {
-      if (reg && reg.showNotification) await reg.showNotification(kind.title(label), opts);
-      else if (canNotify()) new Notification(kind.title(label), opts);
-    } catch (e) { /* مش مسموح */ }
+    if (kind.notify !== false) {
+      try {
+        if (reg && reg.showNotification) await reg.showNotification(kind.title(label), opts);
+        else if (canNotify()) new Notification(kind.title(label), opts);
+      } catch (e) { /* مش مسموح */ }
+    }
+    /* عند وقت الصلاة: الأذان بس، من غير أي إشعار */
     if (kind.id === 'now') playAdhanSound(prayerKey);
   }
+
+  /* للاختبار: بنعرض الدالتين عشان نتأكد إن وقت الصلاة مابيبعتش إشعار */
+  window.__alertKinds = ALERT_KINDS;
+  window.__fireAlert = fireAlert;
 
   function playAdhanSound(prayerKey) {
     getAdhans().then((items) => {
@@ -478,7 +487,7 @@
     const sheet = el('div', 'sheet');
     const panel = el('div', 'sheet-panel');
     const head = el('div', 'sheet-head');
-    head.appendChild(el('span', 'sheet-where', 'شكل التنبيهات الثلاثة'));
+    head.appendChild(el('span', 'sheet-where', 'شكل التنبيهين — والأذان بيشتغل عند الوقت'));
     const close = el('button', 'sheet-close', '✕');
     close.type = 'button';
     close.setAttribute('aria-label', 'إغلاق');
@@ -489,7 +498,7 @@
     const label = next ? next.label : 'الفجر';
     const base = next ? next.d : new Date();
     const list = el('div', 'notif-list');
-    ALERT_KINDS.forEach((kind) => {
+    ALERT_KINDS.filter((kind) => kind.notify !== false).forEach((kind) => {
       const card = el('div', 'notif-card notif-' + kind.id);
       const top = el('div', 'notif-top');
       top.appendChild(el('span', 'notif-app', 'مشكاة'));
@@ -563,13 +572,7 @@
     if (nameEl) nameEl.textContent = n.nx.label;
     const topName = document.querySelector('.pt-next-name');
     if (topName) topName.textContent = `${n.nx.label} · ${fmtTime(n.nx.d)}`;
-    const leftEl = document.querySelector('.pt-next-left');
-    if (leftEl) {
-      const mins = Math.max(0, Math.round((n.nx.d - n.now) / 60000));
-      const hh = Math.floor(mins / 60);
-      const mm = mins % 60;
-      leftEl.textContent = hh ? `بعد ${ar(hh)} ساعة و${ar(mm)} دقيقة` : `بعد ${ar(mm)} دقيقة`;
-    }
+    paintCountdown(n);
     /* النقطة الحمرا بتتنقل لوحدها للصلاة اللي بعدها أول ما الصلاة الحالية تخلص */
     document.querySelectorAll('.pt-table .pt-row').forEach((r) => {
       const k = r.dataset.k;
@@ -594,6 +597,49 @@
   }
   setInterval(refreshNextLine, 30000);
 
+  /* عدّاد تنازلي حيّ بالثواني: «بعد ٩ د ٤٢ ث»، وتحت الدقيقة «بعد ٤٢ ث» */
+  function countdownText(ms) {
+    const total = Math.max(0, Math.ceil(ms / 1000));
+    const hh = Math.floor(total / 3600);
+    const mm = Math.floor((total % 3600) / 60);
+    const ss = total % 60;
+    if (hh) return `بعد ${ar(hh)} س ${ar(mm)} د ${ar(ss)} ث`;
+    if (mm) return `بعد ${ar(mm)} د ${ar(ss)} ث`;
+    return `بعد ${ar(ss)} ث`;
+  }
+  function paintCountdown(n) {
+    const leftEl = document.querySelector('.pt-next-left');
+    if (!leftEl) return;
+    const ms = n.nx.d - n.now;
+    leftEl.textContent = countdownText(ms);
+    leftEl.dataset.due = String(n.nx.d.getTime());
+  }
+  /* مؤقّت واحد بس، بيقف لما الصفحة تختفي ويرجع لما تظهر */
+  let cdTimer = null;
+  function cdTick() {
+    const leftEl = document.querySelector('.pt-next-left');
+    if (!leftEl) { stopCd(); return; }
+    const due = +leftEl.dataset.due || 0;
+    if (!due) { refreshNextLine(); return; }
+    const ms = due - Date.now();
+    if (ms <= 0) { refreshNextLine(); return; }   /* خلص الوقت: ننتقل للصلاة اللي بعدها */
+    leftEl.textContent = countdownText(ms);
+  }
+  function startCd() {
+    if (cdTimer) return;
+    cdTimer = setInterval(cdTick, 1000);
+  }
+  function stopCd() {
+    if (!cdTimer) return;
+    clearInterval(cdTimer); cdTimer = null;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopCd();
+    else { refreshNextLine(); startCd(); }
+  });
+  startCd();
+
+
   function alertsCard(pt, loc, next) {
     const box = el('div', 'pt-alerts');
     const head = el('div', 'pt-alerts-head');
@@ -612,7 +658,13 @@
     const refK = next ? next.k : 'fajr';
     const tms = alertTimes(pt, refK);
     ALERT_KINDS.forEach((kind, i) => {
+      if (kind.notify === false) return;
       const chip = el('div', 'pt-alert-chip pt-alert-' + kind.id);
+      const ic = el('span', 'pa-ic');
+      ic.innerHTML = kind.id === 'pre'
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 9.5a5.5 5.5 0 0 1 11 0c0 4 1.5 5.5 1.5 5.5H5s1.5-1.5 1.5-5.5Z"/><path d="M10 18.5a2 2 0 0 0 4 0"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.3-7-9.2A3.8 3.8 0 0 1 12 8a3.8 3.8 0 0 1 7 2.8C19 15.7 12 20 12 20Z"/></svg>';
+      chip.appendChild(ic);
       chip.appendChild(el('span', 'pa-time', tms[i]));
       chip.appendChild(el('span', 'pa-label', kind.label));
       pattern.appendChild(chip);
@@ -1091,14 +1143,21 @@
     if (hc) hc.textContent = txt;
   }
 
+  /* سطر التاريخ: اسم اليوم / التاريخ الميلادي / التاريخ الهجري */
+  function dateLineText(now) {
+    const h = hijri(now);
+    if (isEn()) {
+      return `${DAYS_EN[now.getDay()]} / ${ar(now.getDate())} ${GREG_MONTHS_EN[now.getMonth()]} ${ar(now.getFullYear())} — ${ar(h.day)} ${HIJRI_MONTHS_EN[h.month - 1]} ${ar(h.year)} AH`;
+    }
+    return `${DAYS[now.getDay()]} / ${ar(now.getDate())} ${GREG_MONTHS[now.getMonth()]} ${ar(now.getFullYear())} — ${ar(h.day)} ${HIJRI_MONTHS[h.month - 1]} ${ar(h.year)}`;
+  }
+
   function paintDates() {
     const now = new Date();
-    const hj = document.getElementById('db-hijri');
-    const gr = document.getElementById('db-greg');
+    const line = document.getElementById('db-date');
     paintClock();
     const track = document.getElementById('ticker-track');
-    if (hj) hj.textContent = hijriText(now);
-    if (gr) gr.textContent = gregText(now);
+    if (line) line.textContent = dateLineText(now);
     const ticker = document.querySelector('.ticker');
     if (track) {
       const lines = tickerLines().filter(Boolean);
