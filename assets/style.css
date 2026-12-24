@@ -7332,3 +7332,39 @@ body.is-home .masthead .mh-mark { display: none; }
   border: 1px solid rgba(217, 169, 90, .3); background: transparent;
   color: #b9b0a0; font-size: 12px; line-height: 1; font-family: inherit;
 }
+
+/* ---------- سجل الزوار في لوحة الإدارة ---------- */
+.vlog-card { margin: 0 0 16px; padding: 12px 12px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); }
+.vlog-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.vlog-h { flex: 1 1 auto; margin: 0; font-size: 13px; font-weight: 800; color: var(--gold-soft); }
+.vlog-refresh { flex: none; border: 1px solid rgba(217,169,90,.5); background: transparent; color: #d9a95a; font-family: inherit; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 4px 12px; }
+.vlog-rows { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow: auto; }
+.vlog-row { display: flex; gap: 8px; align-items: flex-start; padding: 7px 8px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.05); }
+.vlog-row.is-dl { border-color: rgba(217,169,90,.45); background: rgba(217,169,90,.08); }
+.vlog-badge { flex: none; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px; background: rgba(120,150,190,.25); color: #cfd8e6; }
+.vlog-row.is-dl .vlog-badge { background: rgba(217,169,90,.22); color: #f0d9a8; }
+.vlog-main { flex: 1 1 auto; min-width: 0; }
+.vlog-l1 { font-size: 11.5px; color: var(--ink); }
+.vlog-l2 { font-size: 11px; color: var(--gold-soft); margin-top: 1px; }
+.vlog-l3 { font-size: 10.5px; color: var(--muted); margin-top: 1px; direction: ltr; text-align: right; word-break: break-all; }
+.vlog-empty { margin: 6px 0 10px; font-size: 11.5px; color: var(--muted); text-align: center; }
+
+/* ---------- سجل الزوار: صفوف قابلة للفتح ---------- */
+.vlog-note { margin: 0 0 8px; font-size: 10.5px; line-height: 1.55; color: var(--muted); }
+.vlog-row { display: block; cursor: pointer; }
+.vlog-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
+.vlog-t { font-size: 11.5px; font-weight: 700; color: var(--ink); }
+.vlog-p { font-size: 11px; color: var(--gold-soft); direction: ltr; word-break: break-all; }
+.vlog-c { font-size: 11px; color: var(--muted); }
+.vlog-d { width: 100%; font-size: 10.5px; color: var(--muted); }
+.vlog-det { display: none; margin-top: 8px; padding-top: 7px; border-top: 1px dashed rgba(255,255,255,.12); }
+.vlog-row.open .vlog-det { display: block; }
+.vlog-kv { display: flex; gap: 8px; padding: 1.5px 0; font-size: 11px; line-height: 1.45; }
+.vlog-k { flex: none; width: 42%; color: var(--muted); }
+.vlog-v { flex: 1 1 auto; min-width: 0; color: var(--ink); direction: ltr; text-align: right; word-break: break-word; }
+.vlog-pages { margin-top: 7px; }
+.vlog-pg { font-size: 10.5px; color: var(--ink); direction: ltr; text-align: right; padding: 1px 0; }
+.vlog-chips { display: flex; gap: 6px; margin: 0 0 8px; }
+.vlog-chip { border: 1px solid rgba(255,255,255,.16); background: transparent; color: var(--muted); font-family: inherit; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 10px; }
+.vlog-chip.on { border-color: rgba(217,169,90,.7); color: #f0d9a8; background: rgba(217,169,90,.14); }
+.adm-page .counts-tile.is-on { border-color: rgba(217,169,90,.75) !important; box-shadow: inset 0 0 0 1px rgba(217,169,90,.45); }

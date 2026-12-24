@@ -90,7 +90,10 @@
       b.className = 'counts-tile';
       b.innerHTML = icon + '<span class="counts-tl">' + label + '</span>' +
         '<span class="counts-n">' + (typeof value === 'number' ? arNum(value) : '—') + '</span>';
-      b.addEventListener('click', function () { detailView(kind); });
+      b.addEventListener('click', function () {
+        if (typeof window.mhkFilter === 'function') { window.mhkFilter(kind); return; }
+        detailView(kind);
+      });
       grid.appendChild(b);
     };
     tile('visits', IC_VIS, 'زوار الموقع', vals.visits);
@@ -99,9 +102,22 @@
     painting = false;
   }
 
+  /* آخر رقم مقروء بنجاح: العدّاد بيزيد بس، فأي رقم أقل من اللي شفناه قبل كده
+     معناه قراءة غلط من الخدمة، مش إن الرقم نزل. بنحتفظ بالأعلى للعرض. */
+  var LAST = {};
+  try { LAST = JSON.parse(localStorage.getItem('mishkah.counts') || '{}') || {}; } catch (e) { LAST = {}; }
+  function saveLast() { try { localStorage.setItem('mishkah.counts', JSON.stringify(LAST)); } catch (e) { } }
+  function keep(kind, v) {
+    var prev = typeof LAST[kind] === 'number' ? LAST[kind] : null;
+    if (typeof v !== 'number') return prev;
+    if (prev !== null && v < prev) v = prev;
+    LAST[kind] = v;
+    saveLast();
+    return v;
+  }
   function show(downloads, visitors) {
-    if (typeof downloads === 'number') vals.apk = downloads;
-    if (typeof visitors === 'number') vals.visits = visitors;
+    vals.apk = keep('apk', downloads);
+    vals.visits = keep('visits', visitors);
     ownerMode = true;
     setTimeout(paintSheetCounts, 30);
   }
@@ -110,11 +126,16 @@
     api('hit', KEY_APK).then(function (v) { if (v !== null) update('apk', v); }).catch(function () {});
   }
 
-  /* لو العدّاد لسه مش موجود: ننشئه من صفر */
-  function ensure(key) {
-    return api('get', key).catch(function () {
-      return api('create', key).then(function () { return api('get', key); }).catch(function () { return null; });
+  /* قراءة العدّاد مع إعادة محاولة. مفيش «create» هنا:
+     إنشاء عدّاد جديد ممكن يصفّر الرقم، فمش بنلمسه لو القراءة فشلت. */
+  function retry(fn, n) {
+    return fn().catch(function (e) {
+      if (n <= 1) throw e;
+      return new Promise(function (res) { setTimeout(res, 500); }).then(function () { return retry(fn, n - 1); });
     });
+  }
+  function ensure(key) {
+    return retry(function () { return api('get', key); }, 3).catch(function () { return null; });
   }
 
   var cache = { apk: null, visits: null };
