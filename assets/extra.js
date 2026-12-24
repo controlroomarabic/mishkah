@@ -43,6 +43,7 @@ function sectionHead(title, sub, back) {
 /* شبكة كروت زخرفية: بانر فيه الاسم + أيقونة تحته — تُستخدم في كل مجموعات اللينكات السريعة */
 function ornGrid(items) {
   const grid = el('div', 'orn-grid');
+  grid.classList.toggle('span-last', items.length % 3 === 1);
   items.forEach((it) => {
     if (it.img) {
       const a = el('a', 'orn-card orn-card-img' + (it.inBanner ? ' orn-in-banner' : ''));
@@ -135,32 +136,6 @@ function nasheedHomeCard() {
   const txt = el('span', 'big-txt');
   txt.appendChild(el('span', 'big-name', 'أناشيد'));
   txt.appendChild(el('span', 'big-sub', 'أناشيد إسلامية · استماع وتحميل'));
-  a.appendChild(txt);
-  const wrap = el('div', 'big-cards');
-  wrap.appendChild(a);
-  return wrap;
-}
-
-/* كارت الراديو في الرئيسية */
-function radioHomeCard() {
-  const a = el('a', 'big-card big-big rd-home');
-  a.href = '#/radio';
-  const band = el('div', 'sh-banner rd-home-band');
-  const art = document.createElement('img');
-  art.className = 'rd-home-img';
-  art.src = 'assets/banners/radio-band.svg';
-  art.alt = '';
-  art.loading = 'lazy';
-  art.decoding = 'async';
-  band.appendChild(art);
-  band.appendChild(el('span', 'sh-wm', 'مشكاة'));
-  const ic = el('span', 'rd-home-ic');
-  ic.innerHTML = SEC_ICON.listen;
-  band.appendChild(ic);
-  a.appendChild(band);
-  const txt = el('span', 'big-txt');
-  txt.appendChild(el('span', 'big-name', 'راديو'));
-  txt.appendChild(el('span', 'big-sub', 'إذاعات القرآن الكريم والقرّاء · بث مباشر'));
   a.appendChild(txt);
   const wrap = el('div', 'big-cards');
   wrap.appendChild(a);
@@ -450,11 +425,9 @@ function renderHome() {
     { href: '#/seerah', label: 'السيرة النبوية', icon: 'seerah', img: 'assets/banners/orn-seerah.svg' },
     { href: '#/anbiya', label: 'قصص الأنبياء', icon: 'anbiya', img: 'assets/banners/orn-anbiya.svg' },
     { href: '#/lessons', label: 'خطب ودروس', icon: 'lessons', img: 'assets/banners/orn-lessons.svg' },
-    { href: '#/nasheed', label: 'أناشيد وابتهالات', icon: 'listen', img: 'assets/banners/orn-listen.svg' }
+    { href: '#/nasheed', label: 'أناشيد وابتهالات', icon: 'listen', img: 'assets/banners/orn-listen.svg' },
+    { href: '#/radio', label: 'راديو', icon: 'listen', img: 'assets/banners/orn-radio.svg' }
   ]));
-
-  /* كارت الراديو تحت الشبكة الصغيرة، بنفس حجم كارت الأناشيد */
-  page.appendChild(radioHomeCard());
 
   app.replaceChildren(page);
   window.scrollTo({ top: 0 });
