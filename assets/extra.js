@@ -4034,8 +4034,8 @@ function appQrSheet() {
   card.appendChild(el('h2', 'qr-h', 'تطبيق مشكاة والموقع'));
 
   const grid = el('div', 'qr-grid');
-  [['/qr-app.png', 'تطبيق مشكاة', '/app/mishkah.apk', 'تحميل التطبيق (APK)'],
-   ['/qr.png', 'موقع مشكاة', '/', 'افتح الموقع']
+  [['/qr-app.png?v=819', 'تطبيق مشكاة', '/app/mishkah.apk', 'تحميل التطبيق (APK)'],
+   ['/qr.png?v=819', 'موقع مشكاة', '/', 'افتح الموقع']
   ].forEach((it) => {
     const tile = el('div', 'qr-tile');
     const img = document.createElement('img');

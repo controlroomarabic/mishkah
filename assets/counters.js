@@ -164,7 +164,7 @@
       tapT = setTimeout(function () { taps = 0; }, 1500);
       if (taps >= 3) { taps = 0; setOwner(); }
     }
-    document.querySelectorAll('.mh-name, .brand-text').forEach(function (w) {
+    document.querySelectorAll('.mh-name, .mh-mark, .mh-logo, .brand-text').forEach(function (w) {
       w.style.cursor = 'default';
       w.addEventListener('click', onWord, false);
     });

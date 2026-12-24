@@ -229,7 +229,7 @@ window.orderedMoreKeys = orderedMoreKeys;
 
 (function wireTripleTap() {
   /* الكلمة الكبيرة في الرئيسية (.mh-name) والكلمة الصغيرة في الشريط (.brand) والاتنين بيشتغلوا */
-  const SEL = '.mh-name, .brand, .brand-text, [data-admin-word]';
+  const SEL = '.mh-name, .mh-mark, .mh-logo, .brand, .brand-text, [data-admin-word]';
   let hits = 0;
   let timer = null;
 
