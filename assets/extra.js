@@ -141,6 +141,32 @@ function nasheedHomeCard() {
   return wrap;
 }
 
+/* كارت الراديو في الرئيسية */
+function radioHomeCard() {
+  const a = el('a', 'big-card big-big rd-home');
+  a.href = '#/radio';
+  const band = el('div', 'sh-banner rd-home-band');
+  const art = document.createElement('img');
+  art.className = 'rd-home-img';
+  art.src = 'assets/banners/radio-band.svg';
+  art.alt = '';
+  art.loading = 'lazy';
+  art.decoding = 'async';
+  band.appendChild(art);
+  band.appendChild(el('span', 'sh-wm', 'مشكاة'));
+  const ic = el('span', 'rd-home-ic');
+  ic.innerHTML = SEC_ICON.listen;
+  band.appendChild(ic);
+  a.appendChild(band);
+  const txt = el('span', 'big-txt');
+  txt.appendChild(el('span', 'big-name', 'راديو'));
+  txt.appendChild(el('span', 'big-sub', 'إذاعات القرآن الكريم والقرّاء · بث مباشر'));
+  a.appendChild(txt);
+  const wrap = el('div', 'big-cards');
+  wrap.appendChild(a);
+  return wrap;
+}
+
 /* رسمة باب المسجد: نسخة فاتحة للوضع النهاري ونسخة غامقة لليلي */
 const ARCH_DARK = 'assets/banners/subj-prayer.svg';
 const ARCH_LIGHT = 'assets/banners/subj-prayer-light.svg';
@@ -426,6 +452,9 @@ function renderHome() {
     { href: '#/lessons', label: 'خطب ودروس', icon: 'lessons', img: 'assets/banners/orn-lessons.svg' },
     { href: '#/nasheed', label: 'أناشيد وابتهالات', icon: 'listen', img: 'assets/banners/orn-listen.svg' }
   ]));
+
+  /* كارت الراديو تحت الشبكة الصغيرة، بنفس حجم كارت الأناشيد */
+  page.appendChild(radioHomeCard());
 
   app.replaceChildren(page);
   window.scrollTo({ top: 0 });
@@ -3372,6 +3401,7 @@ function routeExtra(path, params) {
   if (clp) { if (typeof window.renderClipList === 'function') { window.renderClipList(clp[1], clp[2]); return true; } return false; }
   if (path === '/find') { if (typeof window.renderFind === 'function') { window.renderFind(params.get('q') || ''); return true; } return false; }
   if (path === '/lessons') { renderLessons(); return true; }
+  if (path === '/radio') { if (typeof window.renderRadio === 'function') { window.renderRadio(); return true; } return false; }
   if (path === '/nasheed') { renderNasheed(); return true; }
   let ns = path.match(/^\/nasheed\/([a-z0-9-]+)$/);
   if (ns) { renderMunshid(ns[1]); return true; }

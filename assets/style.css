@@ -7368,3 +7368,44 @@ body.is-home .masthead .mh-mark { display: none; }
 .vlog-chip { border: 1px solid rgba(255,255,255,.16); background: transparent; color: var(--muted); font-family: inherit; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 10px; }
 .vlog-chip.on { border-color: rgba(217,169,90,.7); color: #f0d9a8; background: rgba(217,169,90,.14); }
 .adm-page .counts-tile.is-on { border-color: rgba(217,169,90,.75) !important; box-shadow: inset 0 0 0 1px rgba(217,169,90,.45); }
+
+/* ---------- تنويه السجل أسفل الصفحة ---------- */
+.site-note { max-width: 760px; margin: 18px auto 96px; padding: 0 18px; font-size: 11.5px; line-height: 1.75; color: var(--muted); text-align: center; }
+
+/* ---------- راديو ---------- */
+.rd-home-band { height: 72px; justify-content: center; gap: 10px; }
+.rd-home-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .9; }
+.rd-home-band .sh-wm, .rd-home-band .rd-home-ic { position: relative; z-index: 1; }
+.rd-home-ic { position: relative; display: inline-flex; }
+.rd-home-ic svg { width: 30px; height: 30px; color: var(--ink); }
+.radio-page .rd-head { margin: 6px 0 10px; }
+.radio-page .rd-head h1 { margin: 0; font-size: 22px; }
+.rd-search { position: sticky; top: 0; z-index: 3; padding: 6px 0 8px; background: var(--bg); }
+.rd-input { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-family: inherit; font-size: 13px; }
+.rd-input::placeholder { color: var(--muted); }
+.rd-group { margin: 10px 0 14px; }
+.rd-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; color: var(--gold-soft); }
+.rd-count { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: rgba(217,169,90,.16); color: #e6c07a; }
+.rd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(102px, 1fr)); gap: 7px; }
+.rd-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 8px 9px 9px; min-height: 74px; text-align: start; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ink); font-family: inherit; cursor: pointer; }
+.rd-card:active { transform: translateY(1px); }
+.rd-card-ic { display: inline-flex; color: var(--accent); }
+.rd-card-ic svg { width: 17px; height: 17px; }
+.rd-card-name { font-size: 11.5px; font-weight: 700; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rd-card-sub { font-size: 10px; color: var(--muted); }
+.rd-card.is-on { border-color: rgba(217,169,90,.8); background: rgba(217,169,90,.12); }
+.rd-card.is-on .rd-card-ic { color: #f0d9a8; }
+.rd-bar { position: fixed; inset-inline: 10px; bottom: calc(var(--nav-h, 64px) + 10px); z-index: 40; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 14px; border: 1px solid rgba(217,169,90,.55); background: rgba(12,20,34,.96); box-shadow: 0 10px 26px rgba(0,0,0,.45); backdrop-filter: blur(8px); }
+.rd-bar[hidden] { display: none; }
+.rd-bar-btn { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--accent); color: #0b1220; display: grid; place-items: center; cursor: pointer; }
+.rd-bar-btn svg { width: 18px; height: 18px; }
+.rd-bar-mid { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.rd-bar-name { font-size: 12.5px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rd-bar-state { font-size: 10px; color: var(--muted); }
+.rd-bar-live { flex: none; font-size: 9.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(58,122,95,.25); color: #8fd0b0; }
+.rd-bar.is-loading .rd-bar-live { opacity: .55; }
+.rd-bar.is-error { border-color: rgba(200,80,80,.7); }
+.rd-bar.is-error .rd-bar-state { color: #e79b9b; }
+.rd-bar-close { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.rd-bar-close svg { width: 14px; height: 14px; }
+body.has-radio { padding-bottom: 78px; }

@@ -265,7 +265,7 @@
     btn.textContent = 'تحديث';
     btn.addEventListener('click', function () { load(true); });
     head.append(h, btn);
-    var note = el('vlog-note', 'البلد والمدينة والشبكة جاية من بيانات Cloudflare نفسها، من غير تخزين عنوان IP. اضغط على أي صف تشوف باقي التفاصيل.');
+    var note = el('vlog-note', 'البلد والمدينة والشبكة جاية من بيانات Cloudflare نفسها، من غير تخزين عنوان IP ولا اسم ولا حساب. السجل بيتمسح بعد ١٥٠ يوم وبحد أقصى ٣٠٠ زيارة. اضغط على أي صف تشوف باقي التفاصيل.');
     var chipsBox = el('vlog-chips');
     [['all', 'الكل'], ['visits', 'زيارات'], ['apk', 'تحميلات']].forEach(function (c) {
       var b = document.createElement('button');
