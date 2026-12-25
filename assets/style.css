@@ -7411,3 +7411,39 @@ body.is-home .masthead .mh-mark { display: none; }
 .rd-bar-close { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
 .rd-bar-close svg { width: 14px; height: 14px; }
 body.has-radio { padding-bottom: 78px; }
+
+/* ---------- كارت وحيد في آخر صف في شبكة عمودين: يتوسّط بدل ما يسيب فراغ ----------
+   نفس مقاس عمود واحد، مش كارت عريض. الشبكات اللي عددها زوجي مش بتتأثر. */
+.sr-grid > :last-child:nth-child(odd),
+.subj-grid > :last-child:nth-child(odd),
+.duo-grid > :last-child:nth-child(odd),
+.adh-duo > :last-child:nth-child(odd),
+.sr-spk-grid > :last-child:nth-child(odd),
+.sr-story-grid > :last-child:nth-child(odd),
+.hub-grid-2 > :last-child:nth-child(odd),
+.pdf-grid > :last-child:nth-child(odd),
+.orn-grid-2 > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  inline-size: calc(50% - 5px);
+}
+.qr-grid > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  inline-size: calc(50% - 6px);
+}
+.adh-daily > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  inline-size: calc(50% - 4px);
+}
+/* .sec-grid عمودين من ٦٢٠px وطالع بس */
+@media (min-width: 620px) {
+  .sec-grid > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    inline-size: calc(50% - 5px);
+  }
+}
+/* .ram-tiles شبكة تلاتة: الكارت الوحيد يقعد في العمود اللي في النص */
+.ram-tiles > :last-child:nth-child(3n+1) { grid-column: 2 / 3; }
