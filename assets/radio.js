@@ -131,15 +131,25 @@
     audio.play().then(function () { setState('playing'); }).catch(function () { setState('error'); });
   }
 
+  var RB = (function () {
+    var m = {}, i = 0;
+    [].concat(DATA.official || [], DATA.reciters || [], DATA.more || []).forEach(function (s) {
+      i += 1;
+      m[s.u] = 'assets/banners/radio/rd-' + (i < 10 ? '0' + i : i) + '.png';
+    });
+    return m;
+  })();
+
   function card(st) {
     var b = el2('button', 'rd-card');
     b.type = 'button';
     b.setAttribute('data-u', st.u);
-    var ic = el2('span', 'rd-card-ic');
-    ic.innerHTML = ICON_PLAY;
-    var nm = el2('span', 'rd-card-name', st.n);
-    var sub = el2('span', 'rd-card-sub', st.c || 'بث مباشر');
-    b.append(ic, nm, sub);
+    var label = st.n + (st.c ? ' — ' + st.c : '');
+    b.setAttribute('aria-label', label);
+    b.title = label;
+    var bg = RB[st.u];
+    if (bg) b.style.backgroundImage = 'url("' + bg + '")';
+    b.appendChild(el2('span', 'rd-card-name', st.n));
     b.addEventListener('click', function () { play(st, b); });
     return b;
   }

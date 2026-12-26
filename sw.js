@@ -5,7 +5,7 @@
    والـHTML والبيانات بيجيبوا من الشبكة الأول. */
 
 const BUILD = '909';
-const SHELL = 'quran-shell-v' + BUILD;
+const SHELL = 'quran-shell-v909-r4';
 const AUDIO = 'quran-audio-v1';
 const V = '?v=' + BUILD;
 

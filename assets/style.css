@@ -7389,14 +7389,22 @@ body.is-home .masthead .mh-mark { display: none; }
 .rd-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; color: var(--gold-soft); }
 .rd-count { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: rgba(217,169,90,.16); color: #e6c07a; }
 .rd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(102px, 1fr)); gap: 7px; }
-.rd-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 8px 9px 9px; min-height: 74px; text-align: start; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ink); font-family: inherit; cursor: pointer; }
+.rd-card { position: relative; width: 100%; max-width: 115px; justify-self: center; display: flex; align-items: flex-end; justify-content: center; aspect-ratio: 460 / 352; min-height: 0; padding: 0 5px 8px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background-color: #070d1c; background-repeat: no-repeat; background-position: center; background-size: 100% 100%; color: var(--ink); font-family: inherit; cursor: pointer; }
 .rd-card:active { transform: translateY(1px); }
-.rd-card-ic { display: inline-flex; color: var(--accent); }
-.rd-card-ic svg { width: 17px; height: 17px; }
-.rd-card-name { font-size: 11.5px; font-weight: 700; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.rd-card-sub { font-size: 10px; color: var(--muted); }
-.rd-card.is-on { border-color: rgba(217,169,90,.8); background: rgba(217,169,90,.12); }
-.rd-card.is-on .rd-card-ic { color: #f0d9a8; }
+.rd-card-name {
+  position: relative; z-index: 1; width: 100%; text-align: center;
+  font-size: 10px; font-weight: 700; line-height: 1.2;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  background: linear-gradient(100deg, var(--gold-soft) 0%, var(--gold) 24%, var(--shimmer-hi, #fff3cf) 40%, var(--gold) 54%, var(--gold-soft) 72%, var(--gold) 88%, var(--gold-soft) 100%) !important;
+  background-size: 220% 100% !important;
+  -webkit-background-clip: text !important; background-clip: text !important;
+  -webkit-text-fill-color: transparent !important; color: transparent !important;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,.9)) drop-shadow(0 0 5px rgba(217,169,90,.3)) !important;
+  animation: rd-sheen 6s ease-in-out infinite !important;
+}
+@keyframes rd-sheen { 0%, 100% { background-position: 0% 0; } 50% { background-position: 100% 0; } }
+@media (prefers-reduced-motion: reduce) { .rd-card-name { animation: none !important; background-position: 50% 0; } }
+.rd-card.is-on { border-color: rgba(240,217,168,.95); box-shadow: inset 0 0 0 1px rgba(240,217,168,.85), 0 0 0 1px rgba(240,217,168,.35); }
 .rd-bar { position: fixed; inset-inline: 10px; bottom: calc(var(--nav-h, 64px) + 10px); z-index: 40; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 14px; border: 1px solid rgba(217,169,90,.55); background: rgba(12,20,34,.96); box-shadow: 0 10px 26px rgba(0,0,0,.45); backdrop-filter: blur(8px); }
 .rd-bar[hidden] { display: none; }
 .rd-bar-btn { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--accent); color: #0b1220; display: grid; place-items: center; cursor: pointer; }
@@ -8251,3 +8259,51 @@ body.is-home .masthead { padding-top: 6px !important; padding-bottom: 2px !impor
   box-shadow: 0 8px 20px rgba(0, 0, 0, .35);
 }
 .pg-banner img { display: block; width: 100%; height: auto; }
+
+/* ===== زخرفة إسلامية تملأ الأجزاء الفاضية في كل كارت وبنر وشريحة ===== */
+.orn-fill { position: relative; }
+.orn-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20200%20200%27%20fill%3D%27none%27%20stroke%3D%27%23d4a24c%27%20stroke-opacity%3D%27.09%27%20stroke-width%3D%277%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%27100%27%20cy%3D%27100%27%20r%3D%2780%27%2F%3E%3Cpath%20d%3D%27M70%20126V97a30%2030%200%200%201%2060%200v29%27%2F%3E%3Cpath%20d%3D%27M60%20126h80%27%2F%3E%3Cpath%20d%3D%27M100%2074c7.4%205.9%2011%2010.4%2011%2015.6a11%2011%200%200%201-22%200c0-5.2%203.6-9.7%2011-15.6Z%27%20fill%3D%27%23d4a24c%27%20fill-opacity%3D%27.09%27%20stroke%3D%27none%27%2F%3E%3C%2Fsvg%3E");
+  background-repeat: repeat;
+  background-position: center;
+  background-size: 38px 38px;
+  opacity: .45;
+  z-index: 1;
+}
+html[data-theme='light'] .orn-fill::after { opacity: .3; }
+.orn-fill-sm::after { background-size: 24px 24px !important; opacity: .5 !important; }
+
+/* زخرفة خلفية تملأ الفراغ على مستوى الصفحة كلها (تحت المحتوى وفوق لون الخلفية) */
+.orn-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20200%20200%27%20fill%3D%27none%27%20stroke%3D%27%23d4a24c%27%20stroke-opacity%3D%27.09%27%20stroke-width%3D%277%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%27100%27%20cy%3D%27100%27%20r%3D%2780%27%2F%3E%3Cpath%20d%3D%27M70%20126V97a30%2030%200%200%201%2060%200v29%27%2F%3E%3Cpath%20d%3D%27M60%20126h80%27%2F%3E%3Cpath%20d%3D%27M100%2074c7.4%205.9%2011%2010.4%2011%2015.6a11%2011%200%200%201-22%200c0-5.2%203.6-9.7%2011-15.6Z%27%20fill%3D%27%23d4a24c%27%20fill-opacity%3D%27.09%27%20stroke%3D%27none%27%2F%3E%3C%2Fsvg%3E");
+  background-repeat: repeat;
+  background-position: center top;
+  background-size: 72px 72px;
+  opacity: .26;
+}
+html[data-theme='light'] .orn-bg { opacity: .16; }
+
+/* شرايط وأشرطة فيها فراغ: زخرفة مباشرة من غير انتظار السكربت */
+.big-name-plate, .rd-h, .datebar, .tabbar, .foot { position: relative; }
+.big-name-plate::after, .rd-h::after, .datebar::after, .tabbar::after, .foot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20200%20200%27%20fill%3D%27none%27%20stroke%3D%27%23d4a24c%27%20stroke-opacity%3D%27.09%27%20stroke-width%3D%277%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%27100%27%20cy%3D%27100%27%20r%3D%2780%27%2F%3E%3Cpath%20d%3D%27M70%20126V97a30%2030%200%200%201%2060%200v29%27%2F%3E%3Cpath%20d%3D%27M60%20126h80%27%2F%3E%3Cpath%20d%3D%27M100%2074c7.4%205.9%2011%2010.4%2011%2015.6a11%2011%200%200%201-22%200c0-5.2%203.6-9.7%2011-15.6Z%27%20fill%3D%27%23d4a24c%27%20fill-opacity%3D%27.09%27%20stroke%3D%27none%27%2F%3E%3C%2Fsvg%3E");
+  background-repeat: repeat;
+  background-position: center;
+  background-size: 28px 28px;
+  opacity: .4;
+  z-index: 0;
+}

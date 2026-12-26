@@ -4674,25 +4674,13 @@ else window.addEventListener('load', function () { setTimeout(prefetchBigLists, 
     var page = document.querySelector('#app .page');
     if (!page) return;
 
-    var big = BANNERS[p];
+    /* 909-r2: شيلنا بانر القسم الكبير من فوق كل صفحة قسم — العنوان .sec-head هو اللي بيحمل الاسم */
     var bigCur = page.querySelector('.pg-banner');
-    if (big) {
-      if (!bigCur || bigCur.getAttribute('data-k') !== big) {
-        if (bigCur) bigCur.remove();
-        var bb = document.createElement('div');
-        bb.className = 'pg-banner';
-        bb.setAttribute('data-k', big);
-        var bim = document.createElement('img');
-        bim.src = 'assets/banners/' + big;
-        bim.alt = '';
-        bim.decoding = 'async';
-        bb.appendChild(bim);
-        page.insertBefore(bb, page.firstChild);
-      }
-      var st1 = page.querySelector('.pg-strip');
+    if (bigCur) bigCur.remove();
+    var st1 = page.querySelector('.pg-strip');
+    if (BANNERS[p]) {
       if (st1) st1.remove();
     } else {
-    if (bigCur) bigCur.remove();
     var want = stripFor(p);
     var cur = page.querySelector('.pg-strip');
     if (want) {
@@ -4757,3 +4745,101 @@ else window.addEventListener('load', function () { setTimeout(prefetchBigLists, 
   setTimeout(fix, 300);
 })();
 
+
+/* ===== زخرفة إسلامية تملأ الأجزاء الفاضية في كل كارت وبنر وشريحة ===== */
+(function () {
+  var SEL = 'div,section,article,aside,button,a,li,header,footer,nav,main,ul,ol,h2,h3,p';
+  var HAVE = '.orn-card,.tile,.surah-row,.adh-big,.adh-mini,.hub-tile,.orn-fill';
+  function lum(r, g, b) { return 0.2126 * r + 0.7152 * g + 0.0722 * b; }
+  function parse(c) {
+    var m = /rgba?\(([^)]+)\)/.exec(c || '');
+    if (!m) return null;
+    var p = m[1].split(',').map(function (x) { return parseFloat(x); });
+    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+  }
+  function hasText(el) { return (el.textContent || '').trim().length > 0; }
+  function hasBigChild(el, r) {
+    var a = r.width * r.height;
+    for (var i = 0; i < el.children.length; i++) {
+      var c = el.children[i].getBoundingClientRect();
+      if (c.width * c.height >= a * 0.5) return true;
+    }
+    return false;
+  }
+  var NAME_RE = /card|tile|panel|banner|strip|bar|box|plate|sheet|slide|frame|item|btn|chip|pill|head|hero|note|alert|group|block|wrap-|pane/i;
+  function ok(el) {
+    if (el.classList.contains('orn-fill') || el.matches(HAVE)) return false;
+    var par = el.parentElement;
+    if (par && par.classList.contains('orn-fill')) {
+      var pr = par.getBoundingClientRect();
+      var rr0 = el.getBoundingClientRect();
+      if (rr0.width * rr0.height >= pr.width * pr.height * 0.6) return false;
+    }
+    if (el.closest('input,textarea,select,option')) return false;
+    var cls = (el.className || '').toString();
+    if (!NAME_RE.test(cls)) return false;
+    var r = el.getBoundingClientRect();
+    if (r.width < 110 || r.height < 36 || r.width * r.height < 5000) return false;
+    var cs = getComputedStyle(el);
+    if (cs.display === 'inline' || cs.visibility === 'hidden' || cs.opacity === '0') return false;
+    var bg = parse(cs.backgroundColor);
+    if (!bg) return false;
+    var darkTheme = document.documentElement.getAttribute('data-theme') !== 'light';
+    var bi = cs.backgroundImage || 'none';
+    var hasGrad = bi.indexOf('gradient') > -1;
+    var dark = lum(bg.r, bg.g, bg.b) <= 110;
+    var surface = (dark && (bg.a >= 0.5 || (darkTheme && bg.a >= 0.04))) || (darkTheme && hasGrad);
+    if (!surface) return false;
+    if (bi.indexOf('url(') > -1 && bg.a < 0.5) return false;
+    var radius = parseFloat(cs.borderTopLeftRadius) || 0;
+    var bw = parseFloat(cs.borderTopWidth) || 0;
+    if (radius < 6 && bw < 1 && r.height > 130) return false;
+    for (var i = 0; i < el.children.length; i++) {
+      var c = el.children[i];
+      var cr = c.getBoundingClientRect();
+      var ccs = getComputedStyle(c);
+      var cbg = parse(ccs.backgroundColor) || { a: 0 };
+      var crad = parseFloat(ccs.borderTopLeftRadius) || 0;
+      var cgrad = (ccs.backgroundImage || '').indexOf('gradient') > -1;
+      if (cr.width * cr.height >= r.width * r.height * 0.8 && (c.children.length > 0 || crad >= 6)) return false;
+      var cp = ccs.position;
+      if (cs.position === 'static' && (cp === 'absolute' || cp === 'fixed')) return false;
+    }
+    return true;
+  }
+  function sweep() {
+    var root = document.getElementById('app') || document.body;
+    var nodes = root.querySelectorAll(SEL);
+    var n = 0;
+    for (var i = 0; i < nodes.length; i++) {
+      if (!ok(nodes[i])) continue;
+      var rr = nodes[i].getBoundingClientRect();
+      nodes[i].classList.add('orn-fill');
+      if (rr.width < 220 || rr.height < 130) nodes[i].classList.add('orn-fill-sm');
+      n++;
+    }
+    window.__ornCount = n;
+    return n;
+  }
+  var t = null;
+  function soon() { clearTimeout(t); t = setTimeout(sweep, 250); }
+  window.__ornSweep = sweep;
+  if (document.readyState !== 'loading') soon();
+  else document.addEventListener('DOMContentLoaded', soon);
+  window.addEventListener('hashchange', soon);
+  if (window.MutationObserver) new MutationObserver(soon).observe(document.body, { childList: true, subtree: true });
+  setInterval(sweep, 1500);
+})();
+
+/* طبقة الزخرفة الخلفية */
+(function () {
+  function add() {
+    if (document.querySelector('.orn-bg')) return;
+    var d = document.createElement('div');
+    d.className = 'orn-bg';
+    d.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(d);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add);
+  else add();
+})();
