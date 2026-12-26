@@ -76,7 +76,7 @@ function ornGrid(items) {
       im.decoding = 'async';
       im.onload = () => { icon.replaceChildren(im); };
       im.onerror = () => { im.remove(); };
-      im.src = it.iconImg;
+      im.src = it.iconImg + '?v=909';
       icon.innerHTML = SEC_ICON[it.icon] || SEC_ICON.quran;
     } else {
       icon.innerHTML = SEC_ICON[it.icon] || SEC_ICON.quran;
@@ -500,7 +500,7 @@ function renderHome() {
       const bn = el('span', 'orn-card-banner');
       const ci = document.createElement('img');
       ci.className = 'orn-img';
-      ci.src = 'assets/banners/idx-calendar.png';
+      ci.src = 'assets/banners/idx-calendar.png?v=909';
       ci.alt = '';
       ci.loading = 'lazy';
       bn.appendChild(ci);
@@ -4630,6 +4630,22 @@ else window.addEventListener('load', function () { setTimeout(prefetchBigLists, 
     '/pdf': ['pdf-357x60.png', 357, 60],
     '/planner': ['planner-327x66.png', 327, 66]
   };
+  /* 909: بانرات صفحات الأقسام (1920x1080) — زي ما هي من غير أي تعديل ولا كتابة فوقها */
+  var BANNERS = {
+    '/quran': 'sec-quran.png',
+    '/hadith': 'sec-hadith.png',
+    '/tafsir': 'sec-tafsir.png',
+    '/duas': 'sec-duas.png',
+    '/adhkar': 'sec-adhkar.png',
+    '/clips': 'sec-clips.png',
+    '/lessons': 'sec-lessons.png',
+    '/nasheed': 'sec-nasheed.png',
+    '/tasbih': 'sec-tasbih.png',
+    '/planner': 'sec-planner.png',
+    '/prayer': 'sec-prayer.png',
+    '/ramadan': 'sec-ramadan.png'
+  };
+
   var RAM_TILES = ['ram-khayr-112x42.png', 'ram-yawmak-112x42.png', 'ram-istaidd-112x42.png'];
   var RAM_TOOLS = ['ram-imsakiya-172x65.png', 'ram-khatma-172x65.png', 'ram-fasting-172x65.png',
     'ram-ten-nights-172x65.png', 'ram-zakat-172x65.png', 'ram-share-card-172x65.png'];
@@ -4658,6 +4674,25 @@ else window.addEventListener('load', function () { setTimeout(prefetchBigLists, 
     var page = document.querySelector('#app .page');
     if (!page) return;
 
+    var big = BANNERS[p];
+    var bigCur = page.querySelector('.pg-banner');
+    if (big) {
+      if (!bigCur || bigCur.getAttribute('data-k') !== big) {
+        if (bigCur) bigCur.remove();
+        var bb = document.createElement('div');
+        bb.className = 'pg-banner';
+        bb.setAttribute('data-k', big);
+        var bim = document.createElement('img');
+        bim.src = 'assets/banners/' + big;
+        bim.alt = '';
+        bim.decoding = 'async';
+        bb.appendChild(bim);
+        page.insertBefore(bb, page.firstChild);
+      }
+      var st1 = page.querySelector('.pg-strip');
+      if (st1) st1.remove();
+    } else {
+    if (bigCur) bigCur.remove();
     var want = stripFor(p);
     var cur = page.querySelector('.pg-strip');
     if (want) {
@@ -4676,6 +4711,7 @@ else window.addEventListener('load', function () { setTimeout(prefetchBigLists, 
       }
     } else if (cur) {
       cur.remove();
+    }
     }
 
     if (p === '/ramadan') {

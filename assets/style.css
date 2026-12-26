@@ -8214,3 +8214,40 @@ body.is-home .masthead { padding-top: 6px !important; padding-bottom: 2px !impor
   width: 61px !important; height: 58px !important; object-fit: contain !important;
   margin: 4px auto 0 !important;
 }
+
+/* ===== 902: كروت الفهرس على شكل مرجع المستخدم — كحلي نضيف، من غير نقشة ولا إطار مزخرف ===== */
+.page.home .orn-grid .orn-card {
+  min-height: 110px !important;
+  background: radial-gradient(115% 85% at 50% 10%, #1a2742 0%, #131c2e 58%, #101a2c 100%) !important;
+  border-color: rgba(122, 100, 62, .55) !important;
+}
+.page.home .orn-grid .orn-card .orn-card-banner {
+  background: transparent !important;
+  border-bottom: 1px solid rgba(212, 162, 76, .45) !important;
+}
+.page.home .orn-grid .orn-card .orn-card-banner::before { display: none !important; }
+.page.home .orn-grid .orn-card .orn-card-icon { background: transparent !important; }
+.page.home .orn-grid .orn-card-cal .orn-card-banner { background: transparent !important; }
+
+/* ===== 906: البانرات الواسعة — كروم رقيق ثابت زي شيت المستخدم، وبانل الرسم جوّه بمارجن ===== */
+.page.home .subj-card::before { display: none !important; }
+.page.home .subj-card {
+  border: 1px solid rgba(212, 162, 76, .42) !important;
+  background: radial-gradient(120% 90% at 50% 0%, #16223a 0%, #101a2c 62%, #0c1526 100%) !important;
+}
+.page.home .subj-art .subj-img {
+  margin: 5px 5px 0 !important;
+  width: calc(100% - 10px) !important;
+  border-radius: 9px !important;
+}
+
+/* ===== 909: بانر القسم في أول صفحته ===== */
+.pg-banner {
+  margin: 4px 0 12px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(212, 162, 76, .42);
+  background: #0e1a30;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .35);
+}
+.pg-banner img { display: block; width: 100%; height: auto; }
