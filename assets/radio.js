@@ -148,7 +148,7 @@
     if (!list || !list.length) return;
     var box = el2('section', 'rd-group');
     var h = el2('h2', 'rd-h', title);
-    var n = el2('span', 'rd-count', String(list.length));
+    var n = el2('span', 'rd-count', String(list.length).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.charAt(+d); }));
     h.appendChild(n);
     box.appendChild(h);
     var g = el2('div', 'rd-grid');

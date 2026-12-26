@@ -232,6 +232,8 @@
   }
 
   window.openCalendar = openCalendar;
+  window.openDateMenu = openDateMenu;
+  window.todayChips = todayChips;
   window.hijriParts = hijri;
 
   /* أي تنقّل بين الصفحات يقفل التقويم وقايمة التقويم وشيت الألوان */

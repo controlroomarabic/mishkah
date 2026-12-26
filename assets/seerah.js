@@ -23,6 +23,7 @@ const SR_ART = {
     aqra: 'coins', 'malik-ghulam': 'flames', isra: 'moon'
 };
 function srArtOf(id) { return 'assets/banners/st-' + (SR_ART[id] || 'cave') + '.svg'; }
+function srBandOf(id) { return 'assets/banners/story-' + (SR_ART[id] || 'cave') + '-357x62.png'; }
 
 const seerahStore = { data: null };
 async function seerahData() {
@@ -171,7 +172,8 @@ function srTile(href, art, title, sub, hue) {
   const banner = el('span', 'sr-banner sr-banner-art');
   if (art) {
     const im = el('img');
-    im.src = 'assets/banners/orn-' + art + '.svg';
+    const PNG_SR = { 'sr-read': 1, 'sr-listen': 1, 'sr-video': 1, 'sr-stories': 1, 'sr-lessons': 1 };
+    im.src = 'assets/banners/orn-' + art + (PNG_SR[art] ? '.png' : '.svg');
     im.alt = '';
     im.loading = 'lazy';
     banner.appendChild(im);
@@ -191,7 +193,7 @@ async function renderSeerahHub() {
   const grid = el('div', 'sr-grid');
   grid.appendChild(srTile('#/seerah/read', 'sr-read', 'السيرة المكتوبة', `${toAr(d.chapters.length)} فصلًا بالتواريخ`, 0));
   grid.appendChild(srTile('#/seerah/listen', 'sr-listen', 'استماع', '٥ سلاسل · استماع وتحميل', 1));
-  grid.appendChild(srTile('#/seerah/video', 'sr-read', 'السيرة فيديو · أحمد عامر', '٢٦ حلقة بالترتيب', 4));
+  grid.appendChild(srTile('#/seerah/video', 'sr-video', 'السيرة فيديو · أحمد عامر', '٢٦ حلقة بالترتيب', 4));
   grid.appendChild(srTile('#/seerah/stories', 'sr-stories', 'قصص من القرآن والسيرة', `${toAr(d.stories.length)} قصص وعبرها`, 2));
   grid.appendChild(srTile('#/seerah/lessons', 'sr-lessons', 'مواقف ودروس من الحياة اليومية', `${toAr(d.lessons.length)} دروس`, 3));
   page.appendChild(grid);
@@ -317,7 +319,7 @@ async function renderSeerahStory(id) {
   hero.appendChild(el('span', 'sr-phero-strip', s.title));
   const hart = el('span', 'sr-phero-art');
   const him = el('img');
-  him.src = srArtOf(s.id);
+  him.src = srBandOf(s.id);
   him.alt = '';
   hart.appendChild(him);
   hero.appendChild(hart);

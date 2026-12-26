@@ -67,7 +67,7 @@
     /* بانر رمضان بنفس ستايل بانرات الأقسام */
     var img = document.createElement('img');
     img.className = 'subj-img';
-    img.src = 'assets/banners/subj-ramadan.svg';
+    img.src = 'assets/banners/subj-ramadan.png';
     img.alt = '';
     img.loading = 'lazy';
     img.decoding = 'async';

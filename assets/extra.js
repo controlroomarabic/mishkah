@@ -68,7 +68,19 @@ function ornGrid(items) {
     const banner = el('span', 'orn-card-banner');
     banner.appendChild(el('span', 'orn-card-name', it.label));
     const icon = el('span', 'orn-card-icon');
-    icon.innerHTML = SEC_ICON[it.icon] || SEC_ICON.quran;
+    if (it.iconImg) {
+      /* مكان الأيقونة: صورة ٦١×٥٨ — الأيقونة المرسومة تفضل ظاهرة لحد ما الصورة تحمّل، ولو ناقصة تفضل هي */
+      const im = document.createElement('img');
+      im.className = 'orn-idx-img';
+      im.alt = '';
+      im.decoding = 'async';
+      im.onload = () => { icon.replaceChildren(im); };
+      im.onerror = () => { im.remove(); };
+      im.src = it.iconImg;
+      icon.innerHTML = SEC_ICON[it.icon] || SEC_ICON.quran;
+    } else {
+      icon.innerHTML = SEC_ICON[it.icon] || SEC_ICON.quran;
+    }
     a.append(banner, icon);
     grid.appendChild(a);
   });
@@ -81,7 +93,7 @@ function ornGrid(items) {
 /* الاسم على مقاس التاب بالظبط: نصغّر الخط لحد ما يدخل كله من غير أي قص */
 function fitOrnNames(grid) {
   const en = !!(window.LANG && window.LANG.isEn && window.LANG.isEn());
-  grid.querySelectorAll('.orn-card-name').forEach((n) => {
+  grid.querySelectorAll('.orn-card-name:not(.orn-cal-name)').forEach((n) => {
     if (en) {
       /* الإنجليزي أطول: بنسمح بسطرين وبنوقف عند ٩px عشان يفضل مقروء */
       n.style.setProperty('white-space', 'normal', 'important');
@@ -95,13 +107,37 @@ function fitOrnNames(grid) {
       }
       return;
     }
-    let size = 11;
-    n.style.setProperty('font-size', size + 'px', 'important');
-    let guard = 0;
-    while (guard++ < 30 && n.scrollWidth > n.clientWidth + 1) {
-      size -= 0.4;
-      if (size < 6.5) break;
-      n.style.setProperty('font-size', size + 'px', 'important');
+    /* الاسم في سطر واحد وبس: بنقيس عرض النص نفسه على عرض شريط الاسم، ونصغّر لحد ما يدخل بفراغ ٣px من الجنبين */
+    const bnr = n.parentElement;
+    const textW = () => { const rg = document.createRange(); rg.selectNodeContents(n); return rg.getBoundingClientRect().width; };
+    const availOf = () => {
+      if (!bnr) return n.clientWidth;
+      const c = getComputedStyle(bnr);
+      return bnr.clientWidth - (parseFloat(c.paddingLeft) || 0) - (parseFloat(c.paddingRight) || 0);
+    };
+    const fitTo = (target, floor) => {
+      let s = 11;
+      n.style.setProperty('font-size', s + 'px', 'important');
+      n.style.removeProperty('letter-spacing');
+      let g = 0;
+      while (g++ < 40 && textW() > target && s > floor) { s -= 0.2; n.style.setProperty('font-size', s + 'px', 'important'); }
+      if (textW() > target) {
+        n.style.setProperty('letter-spacing', '-1.1px', 'important');
+        let g2 = 0;
+        while (g2++ < 20 && textW() > target && s > 7.6) { s -= 0.2; n.style.setProperty('font-size', s + 'px', 'important'); }
+      }
+      return s;
+    };
+    const fitSize = fitTo(availOf() - 3, 8.4);
+    /* لو الاسم اضطر يصغر أوي: شيل حشوة الشريط الجانبية وقرّب الحروف، ونكبره تاني لأكبر مقاس يدخل */
+    if (bnr && fitSize < 8.6) {
+      bnr.style.setProperty('padding-left', '0', 'important');
+      bnr.style.setProperty('padding-right', '0', 'important');
+      n.style.setProperty('letter-spacing', '-1.1px', 'important');
+      let s2 = 9.4;
+      n.style.setProperty('font-size', s2 + 'px', 'important');
+      let g3 = 0;
+      while (g3++ < 20 && textW() > availOf() - 2 && s2 > 7.6) { s2 -= 0.2; n.style.setProperty('font-size', s2 + 'px', 'important'); }
     }
   });
 }
@@ -143,8 +179,8 @@ function nasheedHomeCard() {
 }
 
 /* رسمة باب المسجد: نسخة فاتحة للوضع النهاري ونسخة غامقة لليلي */
-const ARCH_DARK = 'assets/banners/subj-prayer.svg';
-const ARCH_LIGHT = 'assets/banners/subj-prayer-light.svg';
+const ARCH_DARK = 'assets/banners/subj-prayer.png';
+const ARCH_LIGHT = 'assets/banners/subj-prayer.png';
 function archSrc() {
   return document.documentElement.getAttribute('data-theme') === 'light' ? ARCH_LIGHT : ARCH_DARK;
 }
@@ -245,8 +281,9 @@ function wireCardTap(card, href) {
 function prayerBigCard() {
   const card = el('div', 'big-card big-big pray-card');
   /* اسم الكارت فوق المواقيت، والمواقيت في النص، والرسمة تحت */
-  const topName = el('span', 'big-name pray-top-name', 'الصلاة');
-  card.appendChild(topName);
+  const topPlate = el('span', 'big-name-plate');
+  topPlate.appendChild(el('span', 'big-name pray-top-name', 'الصلاة'));
+  card.appendChild(topPlate);
   if (typeof prayerHomeCard === 'function') {
     try { card.appendChild(prayerHomeCard()); } catch (e) {}
   }
@@ -254,7 +291,7 @@ function prayerBigCard() {
   a.href = '#/prayer';
   const img = document.createElement('img');
   img.className = 'big-img pray-arch';
-  applyCardArt(img, 'prayer', 'assets/banners/subj-prayer.svg');
+  applyCardArt(img, 'prayer', 'assets/banners/subj-prayer.png');
   img.alt = '';
   img.loading = 'lazy';
   img.decoding = 'async';
@@ -276,10 +313,7 @@ function renderHome() {
   document.title = 'مشكاة — القرآن الكريم';
   const page = el('div', 'page home');
 
-  /* شريحتا التاريخ (ميلادي/هجري) تحت الهيدر — كل واحدة بتفتح تقويم شهر */
-  if (typeof window.dateCard === 'function') {
-    try { page.appendChild(window.dateCard()); } catch (err) { /* ignore */ }
-  }
+  /* كارت التقويم بقى واحد من كروت الفهرس الصغيرة تحت — مش كارت كبير فوق */
 
   /* كارت الصلاة أول كارت في الصفحة، والمواقيت بقت جواه فوق والرسمة تحتها أصغر */
   page.appendChild(prayerBigCard());
@@ -364,8 +398,27 @@ function renderHome() {
         box.appendChild(nameA);
         const dhikr = el('span', 'tasbih-live-dhikr', '');
         const widget = misbahaCard((txt) => { dhikr.textContent = txt; });
-        const holder = el('span', 'misbaha-holder');
+        const holder = el('span', 'misbaha-holder tsb-art-holder');
+        /* رسمة الكارت الجديدة (٦٤٠×٢٨٠): حلقة الخرز والإمام والدلاية جوّه الإطار المزدوج.
+           الحلقة نفسها بقت هي الرسمة، والعدّ لسه بيشتغل بالدوسة زي الأول. */
+        const cardArt = document.createElement('img');
+        cardArt.className = 'tsb-home-art';
+        cardArt.src = 'assets/banners/tasbih-card-640x280.png';
+        cardArt.alt = '';
+        cardArt.loading = 'lazy';
+        holder.appendChild(cardArt);
         holder.appendChild(widget);
+        /* العدّ بأرقام عربية-هندية زي باقي الموقع */
+        const cntEl = widget.querySelector('.misbaha-count');
+        if (cntEl) {
+          const toArabic = () => {
+            const t = cntEl.textContent || '';
+            const d = t.replace(/[0-9]/g, (x) => '٠١٢٣٤٥٦٧٨٩'[+x]);
+            if (d !== t) cntEl.textContent = d;
+          };
+          toArabic();
+          new MutationObserver(toArabic).observe(cntEl, { childList: true, characterData: true, subtree: true });
+        }
         box.appendChild(holder);
         box.appendChild(dhikr);
         const countOnce = (e) => {
@@ -395,7 +448,10 @@ function renderHome() {
         img = document.createElement('img');
         img.className = 'subj-img';
         const art = it.key === 'tasbih' ? 'orn-misbaha' : (isArt ? 'orn-' + it.key : 'subj-' + it.key);
-        applyCardArt(img, it.key, 'assets/banners/' + art + '.svg');
+        /* البانرات الجديدة PNG؛ أي كارت لسه على الرسم القديم بيفضل SVG */
+        const PNG_SUBJ = { tafsir: 'subj-tafsir', hadith: 'subj-hadith', tasbih: 'orn-misbaha', clips: 'home-quotes', seerah: 'orn-seerah', anbiya: 'orn-anbiya', qibla: 'orn-qibla', planner: 'orn-planner' };
+        const pngArt = PNG_SUBJ[it.key];
+        applyCardArt(img, it.key, pngArt ? ('assets/banners/' + pngArt + '.png') : ('assets/banners/' + art + '.svg'));
         img.alt = '';
         img.loading = 'lazy';
         img.decoding = 'async';
@@ -415,19 +471,47 @@ function renderHome() {
   page.appendChild(subjGrid(tail));
 
   /* ترتيب الكروت الصغيرة العشرة زي ما اتحدد: أول واحد في آخر الصف الأول (يمين) */
-  page.appendChild(ornGrid([
-    { href: '#/quran/index', label: 'فهرس السور', icon: 'quran', img: 'assets/banners/orn-quran.svg' },
-    { href: '#/search', label: 'بحث في القرآن', icon: 'tafsir', img: 'assets/banners/orn-tafsir.svg' },
-    { href: '#/qibla', label: 'القبلة', icon: 'qibla', img: 'assets/banners/orn-qibla.svg' },
-    { href: '#/adhkar', label: 'الأذكار', icon: 'adhkar', img: 'assets/banners/orn-adhkar.svg' },
-    { href: '#/duas', label: 'الأدعية', icon: 'duas', img: 'assets/banners/subj-duas.svg' },
-    { href: '#/planner', label: 'أجندتي', icon: 'planner', img: 'assets/banners/orn-planner.svg' },
-    { href: '#/seerah', label: 'السيرة النبوية', icon: 'seerah', img: 'assets/banners/orn-seerah.svg' },
-    { href: '#/anbiya', label: 'قصص الأنبياء', icon: 'anbiya', img: 'assets/banners/orn-anbiya.svg' },
-    { href: '#/lessons', label: 'خطب ودروس', icon: 'lessons', img: 'assets/banners/orn-lessons.svg' },
-    { href: '#/nasheed', label: 'أناشيد وابتهالات', icon: 'listen', img: 'assets/banners/orn-listen.svg' },
-    { href: '#/radio', label: 'راديو', icon: 'listen', img: 'assets/banners/orn-radio.svg' }
-  ]));
+  const smallGrid = ornGrid([
+    { href: '#/quran/index', label: 'فهرس السور', icon: 'quran', iconImg: 'assets/banners/idx-quran.png' },
+    { href: '#/search', label: 'بحث في القرآن', icon: 'tafsir', iconImg: 'assets/banners/idx-tafsir.png' },
+    { href: '#/qibla', label: 'القبلة', icon: 'qibla', iconImg: 'assets/banners/idx-qibla.png' },
+    { href: '#/adhkar', label: 'الأذكار', icon: 'adhkar', iconImg: 'assets/banners/idx-adhkar.png' },
+    { href: '#/duas', label: 'الأدعية', icon: 'duas', iconImg: 'assets/banners/idx-duas.png' },
+    { href: '#/planner', label: 'أجندتي', icon: 'planner', iconImg: 'assets/banners/idx-planner.png' },
+    { href: '#/seerah', label: 'السيرة النبوية', icon: 'seerah', iconImg: 'assets/banners/idx-seerah.png' },
+    { href: '#/anbiya', label: 'قصص الأنبياء', icon: 'anbiya', iconImg: 'assets/banners/idx-anbiya.png' },
+    { href: '#/lessons', label: 'خطب ودروس', icon: 'lessons', iconImg: 'assets/banners/idx-lessons.png' },
+    { href: '#/nasheed', label: 'أناشيد وابتهالات', icon: 'listen', iconImg: 'assets/banners/idx-nasheed.png' },
+    { href: '#/radio', label: 'راديو', icon: 'listen', iconImg: 'assets/banners/idx-radio.png' }
+  ]);
+
+  /* كارت التقويم: بنفس مقاس كروت الشبكة، والتاريخ هو سطر الاسم (ميلادي فوق وهجري تحت) */
+  if (typeof window.todayChips === 'function') {
+    try {
+      const t = window.todayChips();
+      const gParts = String(t.greg).split(' ');
+      const hParts = String(t.hijri).split(' ');
+      const cal = el('a', 'orn-card orn-card-img orn-card-cal');
+      cal.href = '#/';
+      cal.setAttribute('aria-label', 'التقويم — ' + t.greg + ' — ' + t.hijri);
+      const nm = el('span', 'orn-card-name orn-cal-name');
+      nm.appendChild(el('span', 'orn-cal-t', 'التقويم'));
+      nm.appendChild(el('span', 'orn-cal-d', hParts.slice(0, 2).join(' ')));
+      const bn = el('span', 'orn-card-banner');
+      const ci = document.createElement('img');
+      ci.className = 'orn-img';
+      ci.src = 'assets/banners/idx-calendar.png';
+      ci.alt = '';
+      ci.loading = 'lazy';
+      bn.appendChild(ci);
+      cal.append(nm, bn);
+      cal.addEventListener('click', (e) => {
+        if (typeof window.openDateMenu === 'function') { e.preventDefault(); window.openDateMenu(); }
+      });
+      smallGrid.insertBefore(cal, smallGrid.firstChild);
+    } catch (err) { /* ignore */ }
+  }
+  page.appendChild(smallGrid);
 
   app.replaceChildren(page);
   window.scrollTo({ top: 0 });
@@ -617,8 +701,8 @@ async function renderAnbiya() {
   page.appendChild(sectionHead('قصص الأنبياء', '', '#/'));
 
   const entries = [
-    { href: '#/anbiya/audio', t: 'قصص الأنبياء صوتيات', s: 'القصة كاملة صوتًا لكل نبي', art: 'assets/banners/orn-anbiya.svg' },
-    { href: '#/anbiya/kids', t: 'قصص الأنبياء للأطفال', s: 'حلقات كرتون للأطفال', art: 'assets/banners/orn-anbiya-kids.svg' },
+    { href: '#/anbiya/audio', t: 'قصص الأنبياء صوتيات', s: 'القصة كاملة صوتًا لكل نبي', art: 'assets/banners/orn-anbiya-audio.png' },
+    { href: '#/anbiya/kids', t: 'قصص الأنبياء للأطفال', s: 'حلقات كرتون للأطفال', art: 'assets/banners/orn-anbiya-kids.png' },
   ];
   const stack = el('div', 'anb-entries');
   entries.forEach((e) => {
@@ -641,6 +725,14 @@ async function renderAnbiya() {
   app.replaceChildren(page);
   window.scrollTo({ top: 0 });
 }
+
+/* رسم بانر كل نبي: نفس مفاتيح بانرات صفحة السيرة (story-<key>-357x62.png) */
+const ANB_BAND = {
+  adam: 'garden', idris_nuh: 'boat', hud: 'mountain', salih: 'camel', ibrahim: 'flames',
+  lut: 'gate', yusuf: 'well', shuaib: 'scales', ayyub: 'coins', musa: 'sea',
+  yusha: 'moon', khidr: 'boat', dawud: 'sword', sulayman: 'ant', yunus: 'sea',
+  zakariya_yahya: 'dome', maryam: 'palm', isa: 'bird', muhammad: 'cave'
+};
 
 /* قايمة الأنبياء الصوتية (كانت صفحة قصص الأنبياء قبل كده) */
 async function renderAnbiyaAudio() {
@@ -666,18 +758,22 @@ async function renderAnbiyaAudio() {
   data.items.forEach((it, i) => {
     const card = el('div', 'anb-card anb-t' + (i % 6));
     const banner = el('div', 'anb-banner');
-    /* لون مختلف لكل قصة: من الأخضر المزرق للذهبي، كله جوه بالِت الموقع */
-    const total = data.items.length;
-    const hue = Math.round(168 - (i * (168 - 38)) / Math.max(1, total - 1));
-    banner.style.backgroundColor = `hsl(${hue}, 30%, ${i % 2 ? 15 : 18}%)`;
+    /* بانر القصة المرسوم: نفس بانرات صفحة السيرة ٣٥٧×٦٢، مفتاح بمفتاح */
+    const band = el('img', 'anb-band');
+    band.src = 'assets/banners/story-' + (ANB_BAND[it.id] || 'cave') + '-357x62.png';
+    band.alt = '';
+    band.loading = 'lazy';
+    banner.appendChild(band);
+    card.appendChild(banner);
+    const head = el('div', 'anb-head');
     const num = el('span', 'anb-num', String(i + 1).padStart(2, '0'));
     const glyph = el('span', 'anb-glyph');
     glyph.innerHTML = SEC_ICON.anbiya || '';
     const txt = el('span', 'anb-txt');
     txt.appendChild(el('span', 'anb-name', it.name));
     txt.appendChild(el('span', 'anb-meta', `${seerahDur(it.sec)} · ${megabytes((it.mb || 0) * 1048576)}`));
-    banner.append(num, glyph, txt);
-    card.appendChild(banner);
+    head.append(num, glyph, txt);
+    card.appendChild(head);
     const list = el('div', 'lib-list anb-list');
     const row = el('div', 'lib-row');
     const main = el('div', 'lib-main');
@@ -2460,35 +2556,170 @@ function renderTasbih() {
   view = { type: 'tasbih' };
   document.title = 'المسبحة — مشكاة';
 
-  const page = el('div', 'page');
+  const CHIPS = [
+    'سُبْحَانَ اللَّهِ',
+    'الْحَمْدُ لِلَّهِ',
+    'اللَّهُ أَكْبَرُ',
+    'أَسْتَغْفِرُ اللَّهَ'
+  ];
+  const GOALS = [33, 99, 500];
+  const KEY = 'quran.tasbih.page';
+  const NS = 'http://www.w3.org/2000/svg';
+
+  const todayKey = () => {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  };
+  const buzz = (ms) => { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} } };
+
+  const saved = store.get(KEY, null) || {};
+  const st = {
+    i: Number.isInteger(saved.i) ? Math.max(0, Math.min(CHIPS.length - 1, saved.i)) : 0,
+    c: typeof saved.c === 'number' && saved.c >= 0 ? saved.c : 0,
+    goal: GOALS.indexOf(saved.goal) >= 0 ? saved.goal : 33,
+    day: typeof saved.day === 'string' ? saved.day : todayKey(),
+    today: typeof saved.today === 'number' ? saved.today : 0,
+    last: typeof saved.last === 'number' ? saved.last : 0,
+    done: typeof saved.done === 'number' ? saved.done : 0
+  };
+  if (st.day !== todayKey()) { st.day = todayKey(); st.today = 0; st.done = 0; st.c = 0; }
+  if (st.c > st.goal) st.c = 0;
+  const save = () => store.set(KEY, st);
+
+  const page = el('div', 'page tsb-page');
   page.appendChild(sectionHead('المسبحة', '', '#/'));
 
-  const picker = el('div', 'tas-pick');
-  const widget = beadsWidget({
-    items: TASBIH_ITEMS,
-    fullLink: false,
-    storeKey: 'quran.tasbih',
-    onChange: (i) => paintTabs(i)
-  });
-  /* الشرائط للذكر الأساسي بس (٦ أذكار)، والذكر الفاصل بيظهر لوحده بينهم */
-  TASBIH_BASE.forEach((t, i) => {
-    const b = el('button', 'tas-tab', t);
+  /* شرائط الذكر: المختار بيمتلئ ذهبي */
+  const picker = el('div', 'tsb-chips');
+  const chipEls = CHIPS.map((t, i) => {
+    const b = el('button', 'tsb-chip', t);
     b.type = 'button';
-    b.addEventListener('click', () => widget.goToDhikr(i * 2));
+    b.addEventListener('click', () => {
+      st.i = i; st.c = 0; save(); paintChips(); paintAll();
+    });
     picker.appendChild(b);
+    return b;
   });
-  function paintTabs(active) {
-    const base = Math.floor(active / 2);
-    picker.querySelectorAll('.tas-tab').forEach((x, j) => x.classList.toggle('is-on', j === base));
-  }
-  paintTabs(widget.dhikrIndex());
-
+  const paintChips = () => chipEls.forEach((b, i) => b.classList.toggle('is-on', i === st.i));
+  paintChips();
   page.appendChild(picker);
-  page.appendChild(widget);
+
+  const card = el('div', 'tsb-card');
+  const dhikrEl = el('p', 'tsb-dhikr', CHIPS[st.i]);
+  card.appendChild(dhikrEl);
+
+  const stage = el('button', 'tsb-stage');
+  stage.type = 'button';
+  stage.setAttribute('aria-label', 'عدّ تسبيحة');
+
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 320 320');
+  svg.setAttribute('class', 'tsb-ring');
+  svg.setAttribute('aria-hidden', 'true');
+  const CX = 160, CY = 160, RR = 128;
+  let beadEls = [];
+  const beadsFor = (goal) => (goal <= 33 ? 33 : (goal <= 99 ? 99 : 50));
+  const buildRing = () => {
+    svg.replaceChildren();
+    const N = beadsFor(st.goal);
+    const stepA = (Math.PI * 2) / N;
+    const r = Math.min(6.4, ((2 * Math.PI * RR) / N) * 0.34);
+    beadEls = [];
+    for (let k = 0; k < N; k++) {
+      const a = -Math.PI / 2 + k * stepA;
+      const c = document.createElementNS(NS, 'circle');
+      c.setAttribute('cx', (CX + Math.cos(a) * RR).toFixed(2));
+      c.setAttribute('cy', (CY + Math.sin(a) * RR).toFixed(2));
+      c.setAttribute('r', r.toFixed(2));
+      c.setAttribute('class', 'tsb-bead');
+      svg.appendChild(c);
+      beadEls.push(c);
+    }
+  };
+  buildRing();
+
+  const center = el('div', 'tsb-center');
+  const countEl = el('span', 'tsb-count', '');
+  const ofEl = el('span', 'tsb-of', '');
+  center.append(countEl, ofEl);
+  stage.append(svg, center);
+  card.appendChild(stage);
+
+  card.appendChild(el('p', 'tsb-hint', 'دوسة واحدة بتحسب مرة'));
+
+  const goals = el('div', 'tsb-goals');
+  goals.appendChild(el('span', 'tsb-goals-lb', 'الهدف'));
+  const goalEls = GOALS.map((g) => {
+    const b = el('button', 'tsb-goal', toAr(g));
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      if (st.goal === g) return;
+      st.goal = g; st.c = 0; save(); buildRing(); paintAll();
+    });
+    goals.appendChild(b);
+    return b;
+  });
+  card.appendChild(goals);
+
+  const reset = el('button', 'tsb-reset', 'تصفير');
+  reset.type = 'button';
+  reset.addEventListener('click', () => {
+    st.last = st.c; st.c = 0; save(); paintAll(); buzz(14);
+  });
+  card.appendChild(reset);
+  page.appendChild(card);
+
+  /* شريط اليوم تحت الكارت */
+  const strip = el('div', 'tsb-today');
+  const cell = (lb) => {
+    const d = el('div', 'tsb-cell');
+    d.appendChild(el('span', 'tsb-cell-lb', lb));
+    const v = el('span', 'tsb-cell-n', '');
+    d.appendChild(v);
+    strip.appendChild(d);
+    return v;
+  };
+  const vDone = cell('أذكار');
+  const vLast = cell('آخر جلسة');
+  const vToday = cell('اليوم');
+  page.appendChild(strip);
+
+  function paintAll() {
+    const N = beadEls.length;
+    const filled = st.goal > 0 ? Math.round((st.c / st.goal) * N) : 0;
+    beadEls.forEach((c, k) => {
+      c.classList.toggle('is-full', k < filled);
+      c.classList.toggle('is-next', k === filled && st.c < st.goal);
+    });
+    dhikrEl.textContent = CHIPS[st.i];
+    countEl.textContent = toAr(st.c);
+    ofEl.textContent = 'من ' + toAr(st.goal);
+    goalEls.forEach((b, j) => b.classList.toggle('is-on', GOALS[j] === st.goal));
+    vDone.textContent = toAr(st.done);
+    vLast.textContent = toAr(st.last);
+    vToday.textContent = toAr(st.today);
+    countEl.classList.toggle('is-full', st.c >= st.goal && st.c > 0);
+  }
+
+  stage.addEventListener('click', () => {
+    if (st.c >= st.goal) {
+      st.c = 0;
+    } else {
+      st.c += 1;
+      st.today += 1;
+      if (st.c === st.goal) { st.done += 1; buzz(26); } else { buzz(10); }
+    }
+    save();
+    paintAll();
+    countEl.classList.remove('pop');
+    void countEl.offsetWidth;
+    countEl.classList.add('pop');
+  });
+
+  paintAll();
   app.replaceChildren(page);
   window.scrollTo({ top: 0 });
 }
-
 
 /* ---------- offline audio store ---------- */
 
@@ -3338,6 +3569,7 @@ function openPageViewer(startPage) {
 window.openPageViewer = openPageViewer;
 
 function routeExtra(path, params) {
+  document.body.dataset.route = path;
   if (!path.startsWith('/downloads')) document.body.classList.remove('is-downloads');
   const mh = document.getElementById('masthead');
   /* الهيدر (مشكاة + الساعة) ظاهر فوق في كل الصفحات زي الرئيسية */
@@ -4005,11 +4237,13 @@ function bigSubjectCard(href, key, title, sub) {
     wrap2.appendChild(box);
     return wrap2;
   }
-  /* الاسم فوق الكارت زي السيرة والأنبياء، والرسم تحته */
-  a.appendChild(el('span', 'big-name big-name-top', title));
+  /* الاسم فوق الكارت زي السيرة والأنبياء، والرسم تحته — على شريط كحلي غامق */
+  const head = el('span', 'big-name-plate');
+  head.appendChild(el('span', 'big-name big-name-top', title));
+  a.appendChild(head);
   const img = document.createElement('img');
   img.className = 'big-img';
-  applyCardArt(img, key, 'assets/banners/' + (key === 'tafsir' ? 'orn-tafsir' : 'subj-' + key) + '.svg');
+  applyCardArt(img, key, 'assets/banners/' + (key === 'tafsir' ? 'subj-tafsir' : 'subj-' + key) + '.png');
   img.alt = '';
   img.loading = 'lazy';
   img.decoding = 'async';
@@ -4377,3 +4611,113 @@ else window.addEventListener('load', function () { setTimeout(prefetchBigLists, 
   }
   setTimeout(check, 2200);
 })();
+
+/* ===== 872: تركيب بانرات رؤوس الصفحات الداخلية ===== */
+(function () {
+  var STRIPS = {
+    '/lessons': ['lessons-357x60.png', 357, 60],
+    '/tafsir': ['tafsir-357x60.png', 357, 60],
+    '/nasheed': ['nasheed-357x60.png', 357, 60],
+    '/clips': ['clips-357x60.png', 357, 60],
+    '/tasbih': ['tasbih-357x52.png', 357, 52],
+    '/anbiya/audio': ['anbiya-audio-357x62.png', 357, 62],
+    '/anbiya/kids': ['anbiya-kids-357x62.png', 357, 62],
+    '/reciters/all': ['reciters-all-357x62.png', 357, 62],
+    '/hadith/read': ['hadith-read-357x60.png', 357, 60],
+    '/duas/read': ['duas-read-357x60.png', 357, 60],
+    '/adhkar/morning': ['adhkar-morning-357x60.png', 357, 60],
+    '/adhkar/evening': ['adhkar-evening-357x60.png', 357, 60],
+    '/pdf': ['pdf-357x60.png', 357, 60],
+    '/planner': ['planner-327x66.png', 327, 66]
+  };
+  var RAM_TILES = ['ram-khayr-112x42.png', 'ram-yawmak-112x42.png', 'ram-istaidd-112x42.png'];
+  var RAM_TOOLS = ['ram-imsakiya-172x65.png', 'ram-khatma-172x65.png', 'ram-fasting-172x65.png',
+    'ram-ten-nights-172x65.png', 'ram-zakat-172x65.png', 'ram-share-card-172x65.png'];
+
+  function stripFor(p) {
+    if (STRIPS[p]) return STRIPS[p];
+    if (p.indexOf('/adhkar/set/') === 0) return ['adhkar-set-357x60.png', 357, 60];
+    var roots = ['/lessons', '/tafsir', '/nasheed', '/clips'];
+    for (var i = 0; i < roots.length; i++) {
+      if (p.indexOf(roots[i] + '/') === 0) return STRIPS[roots[i]];
+    }
+    return null;
+  }
+
+  function swapImgs(sel, list) {
+    var els = document.querySelectorAll(sel);
+    for (var i = 0; i < els.length && i < list.length; i++) {
+      var s = 'assets/banners/' + list[i];
+      if (els[i].getAttribute('src') !== s) els[i].setAttribute('src', s);
+    }
+  }
+
+  function run() {
+    var p = (location.hash || '').replace(/^#/, '').split('?')[0] || '/';
+    document.body.dataset.route = p;
+    var page = document.querySelector('#app .page');
+    if (!page) return;
+
+    var want = stripFor(p);
+    var cur = page.querySelector('.pg-strip');
+    if (want) {
+      if (!cur || cur.getAttribute('data-k') !== want[0]) {
+        if (cur) cur.remove();
+        var box = document.createElement('div');
+        box.className = 'pg-strip';
+        box.setAttribute('data-k', want[0]);
+        var im = document.createElement('img');
+        im.src = 'assets/banners/' + want[0];
+        im.alt = '';
+        im.style.width = want[1] + 'px';
+        im.style.height = want[2] + 'px';
+        box.appendChild(im);
+        page.insertBefore(box, page.firstChild);
+      }
+    } else if (cur) {
+      cur.remove();
+    }
+
+    if (p === '/ramadan') {
+      swapImgs('.ram-tile-img', RAM_TILES);
+      swapImgs('.ram-tool-img', RAM_TOOLS);
+    }
+
+    var q = document.querySelector('.page.home .big-card .big-img img[src*="subj-quran"]');
+    if (q) {
+      var card = q.closest ? q.closest('.big-card') : null;
+      if (card) { card.classList.add('has-quran-art'); q.style.visibility = 'hidden'; }
+    }
+  }
+
+  var t = null;
+  function soon() { clearTimeout(t); t = setTimeout(run, 40); }
+  window.addEventListener('hashchange', soon);
+  document.addEventListener('DOMContentLoaded', soon);
+  var appEl = document.getElementById('app');
+  if (appEl && window.MutationObserver) new MutationObserver(soon).observe(appEl, { childList: true, subtree: true });
+  setTimeout(run, 250);
+})();
+
+/* ===== 876: صورة فن التقويم جوه الكارت ===== */
+(function () {
+  function fix() {
+    var dc = document.querySelector('.page.home .big-card.datecard');
+    if (!dc) return;
+    var im = dc.querySelector('.dc-art');
+    if (!im) {
+      im = document.createElement('img');
+      im.className = 'dc-art';
+      im.src = 'assets/banners/home-calendar-222x97@2x.png';
+      im.alt = '';
+    }
+    if (dc.lastElementChild !== im) dc.appendChild(im);
+  }
+  var t = null;
+  function soon() { clearTimeout(t); t = setTimeout(fix, 40); }
+  window.addEventListener('hashchange', soon);
+  var appEl = document.getElementById('app');
+  if (appEl && window.MutationObserver) new MutationObserver(soon).observe(appEl, { childList: true, subtree: true });
+  setTimeout(fix, 300);
+})();
+
