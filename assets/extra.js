@@ -2702,7 +2702,9 @@ function renderTasbih() {
     countEl.classList.toggle('is-full', st.c >= st.goal && st.c > 0);
   }
 
+  let flipTimer = null;
   stage.addEventListener('click', () => {
+    if (flipTimer) return;                      /* بيفلّب للذكر اللي بعده — استنى لحظة */
     if (st.c >= st.goal) {
       st.c = 0;
     } else {
@@ -2715,6 +2717,22 @@ function renderTasbih() {
     countEl.classList.remove('pop');
     void countEl.offsetWidth;
     countEl.classList.add('pop');
+    /* خلّص العدد؟ بينتقل لوحده للذكر اللي بعده بنفس الهدف */
+    if (st.c === st.goal) {
+      flipTimer = setTimeout(() => {
+        flipTimer = null;
+        if (!document.body.contains(stage)) return;
+        st.i = (st.i + 1) % CHIPS.length;
+        st.c = 0;
+        save();
+        paintChips();
+        paintAll();
+        countEl.classList.remove('pop');
+        void countEl.offsetWidth;
+        countEl.classList.add('pop');
+        buzz(18);
+      }, 850);
+    }
   });
 
   paintAll();

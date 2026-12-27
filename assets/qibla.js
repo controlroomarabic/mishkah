@@ -193,13 +193,23 @@
         + '<line x1="59" y1="-59" x2="49" y2="-49"/><line x1="-59" y1="59" x2="-49" y2="49"/>'
         + '</g>';
     }
+    /* الكعبة ٣D: نفس مكعب الصفحة، مرسوم على طرف الإبرة */
+    function cube(mode) {
+      if (mode === 'hi') return '';
+      return '<g transform="translate(0,-70)">'
+        + '<polygon points="20,3 37,11 20,19 3,11" fill="#f2dba6" stroke="#e3bd72" stroke-width="1"/>'
+        + '<polygon points="3,11 20,19 20,37 3,29" fill="#1d2a44" stroke="#c9a35a" stroke-width="1"/>'
+        + '<polygon points="37,11 20,19 20,37 37,29" fill="#0d1626" stroke="#c9a35a" stroke-width="1"/>'
+        + '<polygon points="3,17 20,25 20,29 3,21" fill="#e8c274" opacity=".95"/>'
+        + '<polygon points="37,17 20,25 20,29 37,21" fill="#c39b4f" opacity=".95"/>'
+        + '</g>';
+    }
     function needleBody(mode) {
       const st = mode === 'hi' ? '#fffaea' : 'url(#qgold)';
       const o = mode === 'hi' ? '.5' : '1';
       return '<line x1="0" y1="0" x2="0" y2="-54" stroke="' + st + '" stroke-width="' + (3.4 * K) + '" stroke-linecap="round" opacity="' + o + '"/>'
         + '<line x1="0" y1="0" x2="0" y2="36" stroke="' + (mode === 'hi' ? '#fffaea' : 'url(#qgold)') + '" stroke-width="' + (2.4 * K) + '" stroke-linecap="round" opacity="' + (mode === 'hi' ? '.25' : '.4') + '"/>'
-        + '<rect x="-9" y="-74" width="18" height="18" rx="2.5" fill="' + (mode === 'hi' ? 'none' : 'url(#qgreen)') + '" stroke="' + st + '" stroke-width="' + (1.8 * K) + '" opacity="' + o + '"/>'
-        + '<circle r="6.5" fill="' + (mode === 'hi' ? 'none' : '#0b1220') + '" stroke="' + st + '" stroke-width="' + (2.2 * K) + '" opacity="' + o + '"/>';
+        + cube(mode);
     }
 
     let h = D;

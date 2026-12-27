@@ -1312,11 +1312,89 @@
     return svg;
   }
 
+  /* مكعب الكعبة الإيزومتريك — نفس الرسمة في البانر وفي الصفحة */
+  function kaabaCubeSvg() {
+    return '<polygon points="20,3 37,11 20,19 3,11" fill="#f2dba6" stroke="#e3bd72" stroke-width="1.1"/>'
+      + '<polygon points="3,11 20,19 20,37 3,29" fill="#1d2a44" stroke="#c9a35a" stroke-width="1.1"/>'
+      + '<polygon points="37,11 20,19 20,37 37,29" fill="#0d1626" stroke="#c9a35a" stroke-width="1.1"/>'
+      + '<polygon points="3,17 20,25 20,29 3,21" fill="#e8c274" opacity=".95"/>'
+      + '<polygon points="37,17 20,25 20,29 37,21" fill="#c39b4f" opacity=".95"/>';
+  }
+
+  /* ---------- بوصلة القبلة ثلاثية الأبعاد (قرص مائل + إبرة مرفوعة + الكعبة) ---------- */
+  function qibla3D(bearing) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const stage = el('div', 'qb3-stage');
+    const tilt = el('div', 'qb3-tilt');
+    const rot = el('div', 'qb3-rot');
+    const disc = el('div', 'qb3-disc');
+
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 250 250');
+    svg.setAttribute('class', 'qb3-face');
+    svg.setAttribute('aria-hidden', 'true');
+    let h = '<defs>'
+      + '<radialGradient id="qb3f" cx="50%" cy="40%" r="64%"><stop offset="0" stop-color="#1b2b46"/><stop offset=".62" stop-color="#101c30"/><stop offset="1" stop-color="#070e1a"/></radialGradient>'
+      + '<linearGradient id="qb3g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff2cf"/><stop offset=".45" stop-color="#e2b662"/><stop offset="1" stop-color="#9a6a1c"/></linearGradient>'
+      + '</defs>';
+    h += '<circle cx="125" cy="125" r="120" fill="url(#qb3f)" stroke="url(#qb3g)" stroke-width="2.6"/>';
+    h += '<circle cx="125" cy="125" r="112" fill="none" stroke="url(#qb3g)" stroke-width=".8" opacity=".45"/>';
+    h += '<circle cx="125" cy="125" r="74" fill="none" stroke="url(#qb3g)" stroke-width=".8" opacity=".3"/>';
+    h += '<circle cx="125" cy="125" r="30" fill="none" stroke="url(#qb3g)" stroke-width=".7" opacity=".25"/>';
+    let ticks = '<g stroke="url(#qb3g)">';
+    for (let a = 0; a < 360; a += 10) {
+      const big = a % 30 === 0;
+      const r1 = big ? 101 : 108;
+      const rad = (a - 90) * Math.PI / 180;
+      ticks += '<line x1="' + (125 + Math.cos(rad) * r1).toFixed(1) + '" y1="' + (125 + Math.sin(rad) * r1).toFixed(1)
+        + '" x2="' + (125 + Math.cos(rad) * 119).toFixed(1) + '" y2="' + (125 + Math.sin(rad) * 119).toFixed(1)
+        + '" stroke-width="' + (big ? 2.1 : 1) + '" opacity="' + (big ? .9 : .4) + '"/>';
+    }
+    ticks += '</g>';
+    h += ticks;
+    const labs = [['شمال', 0], ['شرق', 90], ['جنوب', 180], ['غرب', 270]];
+    labs.forEach((pair) => {
+      const rad = (pair[1] - 90) * Math.PI / 180;
+      h += '<text x="' + (125 + Math.cos(rad) * 84).toFixed(1) + '" y="' + (125 + Math.sin(rad) * 84 + 4).toFixed(1)
+        + '" text-anchor="middle" font-size="11" font-weight="700" fill="url(#qb3g)" opacity=".92">' + pair[0] + '</text>';
+    });
+    svg.innerHTML = h;
+    disc.appendChild(svg);
+
+    /* الإبرة: مرفوعة فوق القرص */
+    const needle = el('div', 'qb3-needle');
+    needle.style.transform = 'rotate(' + bearing.toFixed(1) + 'deg) translateZ(18px)';
+    disc.appendChild(needle);
+
+    /* الكعبة ٣D: مكعب إيزومتريك قاعد على طرف الإبرة في اتجاه القبلة */
+    const kwrap = el('div', 'qb3-kwrap');
+    kwrap.style.transform = 'rotate(' + bearing.toFixed(1) + 'deg) translateY(-134px)';
+    const kbox = el('div', 'qb3-k');
+    const ksvg = document.createElementNS(NS, 'svg');
+    ksvg.setAttribute('viewBox', '0 0 40 40');
+    ksvg.setAttribute('aria-hidden', 'true');
+    ksvg.innerHTML = kaabaCubeSvg();
+    kbox.appendChild(ksvg);
+    kwrap.appendChild(kbox);
+    disc.appendChild(kwrap);
+
+    rot.appendChild(disc);
+    tilt.appendChild(rot);
+    stage.appendChild(tilt);
+
+    const setHeading = (heading) => {
+      const hdg = (heading == null) ? 0 : heading;
+      rot.style.transform = 'rotate(' + (-hdg).toFixed(1) + 'deg)';
+    };
+    setHeading(null);
+    return { el: stage, setHeading: setHeading };
+  }
+
   function renderQiblaPage() {
     view = { type: 'qibla' };
     document.title = 'القبلة — مشكاة';
     const page = el('div', 'page');
-    page.appendChild(sectionHead('القبلة', 'اتجاه القبلة من مكانك', '#/'));
+    page.appendChild(sectionHead('القبلة', '', '#/'));
     const loc = savedLoc();
 
     if (!loc) {
@@ -1348,9 +1426,9 @@
 
     const bearing = qiblaBearing(loc.lat, loc.lon);
     const km = qiblaDistanceKm(loc.lat, loc.lon);
-    const card = el('div', 'qb-card');
-    const svg = compassSvg(250);
-    card.appendChild(svg);
+    const card = el('div', 'qb-card qb-card-3d');
+    const view3 = qibla3D(bearing);
+    card.appendChild(view3.el);
     page.appendChild(card);
 
     /* زرار واحد واضح تحت البوصلة على طول: بيظهر بس لو البوصلة واقفة ومحتاجة تصريح */
@@ -1373,24 +1451,19 @@
     facts.appendChild(el('span', 'qb-sub', `${loc.place ? loc.place + ' · ' : ''}مكة المكرمة · ${km.toLocaleString('en-US')} كم`));
     page.appendChild(facts);
 
-    const hint = el('p', 'qb-hint', 'السهم الذهبي بيشاور على الكعبة. لفّ الموبايل على الأرض كأنه بوصلة، وامشي في اتجاه السهم.');
-    page.appendChild(hint);
+
 
     const status = el('p', 'qb-state', '');
     page.appendChild(status);
 
 
-    const spin = (heading) => {
-      const a = heading == null ? bearing : (bearing - heading + 360) % 360;
-      svg.__needle.setAttribute('transform', `rotate(${a.toFixed(1)} 120 120)`);
-      svg.__kaaba.setAttribute('transform', `rotate(${a.toFixed(1)} 120 120)`);
-    };
+    const spin = (heading) => { view3.setHeading(heading); };
     spin(null);
 
     let unsub = null;
     let wasIn = false;
     const paintState = (st) => {
-      if (document.body.contains(svg)) wasIn = true;
+      if (document.body.contains(view3.el)) wasIn = true;
       else if (wasIn) { if (unsub) unsub(); if (window.Qibla) window.Qibla.pageIn(false); return; }
       spin(st.heading);
       if (st.state === 'live') {
@@ -1398,7 +1471,7 @@
       } else if (st.state === 'starting') {
         status.textContent = 'بنجهّز القبلة…';
       } else if (st.state === 'need') {
-        status.textContent = 'دوس «شغّل البوصلة» مرة واحدة بس، وبعد كده هتشتغل لوحدها من غير ما نسألك تاني.';
+        status.textContent = '';
         act.hidden = false;
       } else if (st.state === 'denied') {
         status.textContent = 'المتصفح رفض إذن الاتجاه، ومش هنسأل تاني لوحدنا. اسمح بالوصول للحركة والاتجاه من إعدادات الجهاز، وبعدها دوس «شغّل البوصلة».';

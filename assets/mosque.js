@@ -56,6 +56,10 @@
     return ar(km.toFixed(km < 10 ? 1 : 0)).replace('.', '٫') + ' كم';
   }
 
+  function radiusText(m) {
+    return m >= 1000 ? ar(m / 1000) + ' كم' : ar(m) + ' متر';
+  }
+
   function timeText(d) {
     if (!d) return '—';
     return timeFmt.format(d);
@@ -95,18 +99,21 @@
     throw lastErr || new Error('source');
   }
 
-  /* بنوسّع الدايرة لحد ما نلاقي مساجد: ٢ كم، وبعدها ٥، وبعدها ١٠ */
+  /* أقرب ١٠ مساجد بس: بنبدأ في نطاق ٢ كم (كل اللي فيه بنشوفه)، ولو أقل من ١٠ بنوسّع ٥ ثم ١٠ كم،
+     وبعدها بنرتّب بالمسافة وناخد أول ١٠ — كده أول واحد هو الأقرب فعلاً */
+  const NEAREST_N = 10;
+  const SCAN_STEPS = [2000, 5000, 10000];
   async function findMosques(lat, lon) {
-    const steps = [2000, 5000, 10000];
-    let used = steps[0];
     let list = [];
-    for (let i = 0; i < steps.length; i++) {
-      used = steps[i];
+    let used = SCAN_STEPS[0];
+    for (let i = 0; i < SCAN_STEPS.length; i++) {
+      used = SCAN_STEPS[i];
       const els = await askOverpass(used, lat, lon);
       list = clean(els, lat, lon);
-      if (list.length) break;
+      if (list.length >= NEAREST_N) break;
     }
-    return { radius: used, list: list };
+    list.sort((a, b) => a.d - b.d);
+    return { radius: used, list: list.slice(0, NEAREST_N), found: list.length };
   }
 
   function clean(els, lat, lon) {
@@ -383,7 +390,7 @@
     const startBtn = el('button', 'ms-start');
     startBtn.type = 'button';
     startBtn.appendChild(pinSvg());
-    startBtn.appendChild(el('span', 'ms-start-l', 'ابحث عن موقعك'));
+    startBtn.appendChild(el('span', 'ms-start-l', 'ابحث عن أقرب مسجد'));
     intro.appendChild(startBtn);
     intro.appendChild(el('p', 'ms-intro-n', 'لما تدوس الزرار، بنقرا موقعك وندوّر على المساجد القريبة منك، ونعرض المسافة والاتجاه والعنوان. مش بنحفظ مكانك.'));
     paint(intro);
@@ -465,7 +472,7 @@
       if (!found.list.length) {
         const box = el('div', 'ms-warn');
         box.appendChild(el('p', 'ms-warn-h', 'مفيش مساجد مسجّلة حواليك على الخريطة'));
-        box.appendChild(el('p', 'ms-warn-p', 'دوّرنا في محيط ١٠ كم من مكانك على OpenStreetMap ومفيش ولا مسجد مسجّل. الخريطة دي بيانات مساهمين متطوعين، فممكن يكون مسجد موجود فعلاً ومش مسجّل عليها.'));
+        box.appendChild(el('p', 'ms-warn-p', 'دوّرنا في محيط ' + radiusText(found.radius) + ' من مكانك على OpenStreetMap ومفيش ولا مسجد مسجّل. الخريطة دي بيانات مساهمين متطوعين، فممكن يكون مسجد موجود فعلاً ومش مسجّل عليها.'));
         box.appendChild(where);
         fillPlace();
         const again = el('button', 'btn small', 'جرّب تاني');
@@ -479,7 +486,7 @@
       wrap.appendChild(where);
       wrap.appendChild(nearestCard(found.list[0]));
 
-      const rest = found.list.slice(1, 11);
+      const rest = found.list.slice(1);
       if (rest.length) {
         wrap.appendChild(el('h2', 'ms-list-h', 'مساجد تانية قريبة'));
         const list = el('div', 'ms-list');
@@ -488,8 +495,8 @@
       }
 
       const note = el('p', 'ms-note');
-      note.textContent = 'المساجد والمسافات من خريطة OpenStreetMap (بيانات مساهمين متطوعين) — ممكن يكون مسجد ناقص أو اسمه قديم. '
-        + 'البحث في محيط ' + (found.radius >= 1000 ? ar(found.radius / 1000) + ' كم' : ar(found.radius) + ' متر') + ' من مكانك. '
+      note.textContent = 'أقرب ' + ar(found.list.length) + ' مسجد ليك، مرتبين بالمسافة من مكانك. '
+        + 'المساجد والمسافات من خريطة OpenStreetMap (بيانات مساهمين متطوعين) — ممكن يكون مسجد ناقص أو اسمه قديم. '
         + 'موقعك بيتبعت لخدمة الخريطة عشان تدور على المساجد حواليك، ومش بيتسجل عندنا.';
       wrap.appendChild(note);
 
