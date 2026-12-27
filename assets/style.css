@@ -8307,3 +8307,115 @@ html[data-theme='light'] .orn-bg { opacity: .16; }
   opacity: .4;
   z-index: 0;
 }
+
+/* ---------- صفحة أقرب مسجد ---------- */
+.ms-box { margin: 6px 0 28px; }
+.ms-wrap { margin: 6px 0 34px; }
+.ms-state { margin: 0; font-size: 13px; line-height: 1.9; color: var(--muted); }
+.ms-where { margin: 0 0 12px; font-size: 12px; line-height: 1.8; color: var(--gold); }
+.ms-nearest {
+  position: relative; margin: 0 0 16px; padding: 18px 16px 16px;
+  border: 1px solid var(--gold-soft); border-radius: 16px;
+  background: linear-gradient(165deg, var(--surface), var(--paper));
+  box-shadow: var(--shadow);
+}
+.ms-tag {
+  position: absolute; inset-inline-start: 14px; top: -10px;
+  padding: 3px 12px; border-radius: 999px;
+  background: var(--gold); color: #121c2b;
+  font-size: 11px; font-weight: 700; letter-spacing: 0;
+}
+.ms-name { margin: 2px 0 10px; font-size: 19px; font-weight: 700; line-height: 1.45; color: var(--ink); }
+.ms-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13.5px; color: var(--ink-2); }
+.ms-meta-sm { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.ms-dot {
+  display: inline-grid; place-items: center; width: 26px; height: 26px;
+  border-radius: 50%; border: 1px solid var(--gold-soft); color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 8%, transparent);
+}
+.ms-arrow { width: 15px; height: 15px; display: block; }
+.ms-dist { font-weight: 700; color: var(--gold); }
+.ms-sep { opacity: .5; }
+.ms-go {
+  display: inline-flex; align-items: center; justify-content: center;
+  margin-top: 14px; height: 36px; padding: 0 18px; border-radius: 999px; font-size: 12.5px;
+  border: 1px solid var(--gold) !important;
+  background: var(--gold) !important; background-image: none !important;
+  color: #121c2b !important; -webkit-text-fill-color: #121c2b !important;
+  font-weight: 700; text-decoration: none;
+}
+.ms-row-go { -webkit-text-fill-color: currentColor !important; }
+.ms-times {
+  margin-top: 16px; padding: 12px 12px 10px;
+  border: 1px solid var(--line); border-radius: 13px; background: var(--surface-2);
+}
+.ms-times-h { margin: 0 0 10px; font-size: 12.5px; font-weight: 600; color: var(--gold); }
+.ms-times-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ms-t { display: grid; gap: 2px; text-align: center; padding: 6px 2px; border-radius: 10px; background: color-mix(in srgb, var(--gold) 7%, transparent); }
+.ms-t-k { font-size: 11px; color: var(--muted); }
+.ms-t-v { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.ms-times-n { margin: 10px 0 0; font-size: 10.5px; line-height: 1.7; color: var(--muted); }
+.ms-list-h { margin: 20px 0 8px; font-size: 15px; font-weight: 600; color: var(--ink); }
+.ms-list { border-top: 1px solid var(--line); }
+.ms-row { display: flex; align-items: center; gap: 10px; padding: 12px 2px; border-bottom: 1px solid var(--line); }
+.ms-row-main { flex: 1; min-width: 0; }
+.ms-row-name { display: block; font-size: 14.5px; font-weight: 600; color: var(--ink); line-height: 1.5; }
+.ms-row-go { flex: 0 0 auto; font-size: 12px; color: var(--accent); text-decoration: none; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; }
+.ms-note { margin: 16px 0 0; font-size: 10.5px; line-height: 1.8; color: var(--muted); }
+.ms-again { margin-top: 14px; }
+.ms-warn { padding: 16px; border: 1px solid var(--gold-soft); border-radius: 14px; background: var(--surface); }
+.ms-warn-h { margin: 0 0 8px; font-size: 14.5px; font-weight: 700; color: var(--gold); line-height: 1.6; }
+.ms-warn-p { margin: 0 0 12px; font-size: 12.5px; line-height: 1.9; color: var(--ink-2); }
+
+/* لمعة الحروف (sheen-text) مش بتنفع على زر ذهبي مصمت: بنرجّع اللون العادي */
+.ms-go.sheen-text, .ms-go.sheen-text:hover {
+  background-image: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  -webkit-text-fill-color: #121c2b !important;
+  color: #121c2b !important;
+  animation: none !important;
+}
+
+/* عنوان المسجد بالتفصيل */
+.ms-addr {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--ink-2) !important;
+}
+.ms-addr-sm { margin-top: 3px; font-size: 11px; color: var(--muted) !important; }
+.ms-addr.is-none { color: var(--muted) !important; opacity: .85; }
+
+/* زرار «ابحث عن موقعك» — الصفحة بتفتح عليه */
+.ms-intro {
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  margin: 4px 0 30px; padding: 30px 18px 28px; text-align: center;
+  border: 1px solid var(--gold-soft); border-radius: 18px;
+  background: linear-gradient(165deg, var(--surface), var(--paper));
+  box-shadow: var(--shadow);
+}
+.ms-start {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 14px 28px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--gold) !important;
+  background: var(--gold) !important; background-image: none !important;
+  color: #121c2b !important; -webkit-text-fill-color: #121c2b !important;
+  font-family: inherit; font-size: 15px; font-weight: 700;
+}
+.ms-start-i { width: 21px; height: 21px; display: block; color: #121c2b; }
+.ms-start-l { line-height: 1; }
+.ms-intro-n { margin: 0; max-width: 30ch; font-size: 11.5px; line-height: 1.9; color: var(--muted); }
+
+
+/* ===== 917: هيدر الرئيسية (لوجو القبة + كلمة مشكاة) في كل الصفحات ===== */
+.masthead .mh-logo {
+  display: block !important;
+  width: 150px !important;
+  height: 100px !important;
+  object-fit: contain !important;
+  object-position: center center !important;
+}
+.masthead .mh-name,
+.masthead .mh-mark { display: none !important; }
+.masthead { padding-top: 6px !important; padding-bottom: 2px !important; }

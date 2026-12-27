@@ -482,7 +482,8 @@ function renderHome() {
     { href: '#/anbiya', label: 'قصص الأنبياء', icon: 'anbiya', iconImg: 'assets/banners/idx-anbiya.png' },
     { href: '#/lessons', label: 'خطب ودروس', icon: 'lessons', iconImg: 'assets/banners/idx-lessons.png' },
     { href: '#/nasheed', label: 'أناشيد وابتهالات', icon: 'listen', iconImg: 'assets/banners/idx-nasheed.png' },
-    { href: '#/radio', label: 'راديو', icon: 'listen', iconImg: 'assets/banners/idx-radio.png' }
+    { href: '#/radio', label: 'راديو', icon: 'listen', iconImg: 'assets/banners/idx-radio.png' },
+    { href: '#/mosque', label: 'أقرب مسجد', icon: 'qibla', iconImg: 'assets/banners/idx-mosque.png' }
   ]);
 
   /* كارت التقويم: بنفس مقاس كروت الشبكة، والتاريخ هو سطر الاسم (ميلادي فوق وهجري تحت) */
