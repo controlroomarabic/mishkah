@@ -8493,3 +8493,65 @@ html[data-theme='light'] .orn-bg { opacity: .16; }
 .qb3-tilt { transform: rotateX(56deg); margin-top: -40px; }
 .qb3-needle { height: 150px; margin-top: -150px; width: 17px; margin-left: -8.5px; }
 .qb3-stage::after { bottom: 30px; width: 300px; height: 52px; }
+
+/* ===== سجل الزوار مقفول بكلمة سر ===== */
+.vlog-lock {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin: 4px 0 10px; padding: 12px; border-radius: 12px;
+  border: 1px solid rgba(217, 169, 90, .45); background: rgba(217, 169, 90, .08);
+}
+.vlog-lock[hidden] { display: none; }
+.vlog-lock-t { flex: 1 1 100%; margin: 0; font-size: 12.5px; font-weight: 700; color: #f0d9a8; }
+.vlog-pin {
+  flex: 1 1 140px; min-width: 0; padding: 9px 12px; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, .18); background: rgba(0, 0, 0, .25);
+  color: var(--ink); font-family: inherit; font-size: 13px;
+}
+.vlog-open {
+  padding: 9px 18px; border-radius: 999px; border: 1px solid #d9a95a;
+  background: #d9a95a; color: #121c2b; font-family: inherit; font-size: 12.5px; font-weight: 700;
+}
+.vlog-open[disabled] { opacity: .6; }
+.vlog-lock-m { flex: 1 1 100%; margin: 0; font-size: 11px; color: #f0b9a0; }
+
+/* ===== الإبرة خط رفيع بس — الكعبة هي الحاجة الوحيدة اللي على طرفها ===== */
+.qb3-needle {
+  width: 5px; margin-left: -2.5px; height: 128px; margin-top: -128px;
+  background: linear-gradient(180deg, #fff2cf, #e2b662 55%, #b07c22);
+  clip-path: none; border-radius: 3px;
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .5));
+}
+
+/* ===== الكعبة أكبر وواضحة على طرف الإبرة ===== */
+.qb3-k { width: 54px; height: 54px; left: -27px; top: -31px; }
+
+/* الكعبة رسمة مسطحة واقفة قصاد العين على طرف الإبرة */
+.qb3-k { transform: none !important; width: 56px; height: 56px; left: -28px; top: -32px; }
+
+/* الكعبة على طرف الإبرة — بره سياق الـ3D */
+.qb3-tip { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.qb3-k {
+  position: absolute; left: 50%; top: 50%; width: 54px; height: 54px;
+  transform: translate(-50%, -50%) !important; z-index: 3;
+  filter: drop-shadow(0 7px 9px rgba(0, 0, 0, .55));
+  background: none !important; border: 0 !important; box-shadow: none !important;
+  border-radius: 0 !important;
+}
+.qb3-k::before, .qb3-k::after { content: none !important; display: none !important; }
+
+.vlog-lock-s { flex: 1 1 100%; margin: 0 0 2px; font-size: 11.5px; font-weight: 400; color: #cfd8e6; opacity: .85; }
+
+/* ===== كروت الرئيسية الكبيرة: البانر يملّي عرض الكارت، من غير شرايط سودا ===== */
+.page.home .big-card .big-img,
+.page.home .pray-card .big-img.pray-arch {
+  height: auto !important;
+  aspect-ratio: 640 / 280 !important;
+  object-fit: cover !important;
+  object-position: center center !important;
+  background: transparent !important;
+}
+/* شريط اسم الكارت بلون الكارت العادي، مش أسود */
+.page.home .big-card .big-name-plate {
+  background: var(--surface) !important;
+  background-image: none !important;
+}

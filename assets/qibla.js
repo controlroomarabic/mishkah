@@ -200,8 +200,9 @@
         + '<polygon points="20,3 37,11 20,19 3,11" fill="#f2dba6" stroke="#e3bd72" stroke-width="1"/>'
         + '<polygon points="3,11 20,19 20,37 3,29" fill="#1d2a44" stroke="#c9a35a" stroke-width="1"/>'
         + '<polygon points="37,11 20,19 20,37 37,29" fill="#0d1626" stroke="#c9a35a" stroke-width="1"/>'
-        + '<polygon points="3,17 20,25 20,29 3,21" fill="#e8c274" opacity=".95"/>'
-        + '<polygon points="37,17 20,25 20,29 37,21" fill="#c39b4f" opacity=".95"/>'
+        + '<polygon points="3,16.5 20,24.5 20,28.5 3,20.5" fill="#e8c274"/>'
+        + '<polygon points="37,16.5 20,24.5 20,28.5 37,20.5" fill="#c39b4f"/>'
+        + '<polygon points="8,23.5 13.5,26.2 13.5,32.6 8,29.9" fill="#f0d79b" stroke="#8a5c12" stroke-width="0.5"/>'
         + '</g>';
     }
     function needleBody(mode) {

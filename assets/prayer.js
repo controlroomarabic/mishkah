@@ -1314,11 +1314,14 @@
 
   /* مكعب الكعبة الإيزومتريك — نفس الرسمة في البانر وفي الصفحة */
   function kaabaCubeSvg() {
-    return '<polygon points="20,3 37,11 20,19 3,11" fill="#f2dba6" stroke="#e3bd72" stroke-width="1.1"/>'
-      + '<polygon points="3,11 20,19 20,37 3,29" fill="#1d2a44" stroke="#c9a35a" stroke-width="1.1"/>'
-      + '<polygon points="37,11 20,19 20,37 37,29" fill="#0d1626" stroke="#c9a35a" stroke-width="1.1"/>'
-      + '<polygon points="3,17 20,25 20,29 3,21" fill="#e8c274" opacity=".95"/>'
-      + '<polygon points="37,17 20,25 20,29 37,21" fill="#c39b4f" opacity=".95"/>';
+    /* مكعب إيزومتريك أسود بحزام ذهبي وباب واضح */
+    return '<polygon points="20,4 36,12 20,20 4,12" fill="#1b2942" stroke="#d9b06a" stroke-width="1.1"/>'
+      + '<polygon points="4,12 20,20 20,36 4,28" fill="#17233a" stroke="#d9b06a" stroke-width="1.1"/>'
+      + '<polygon points="36,12 20,20 20,36 36,28" fill="#0a1322" stroke="#d9b06a" stroke-width="1.1"/>'
+      + '<polygon points="4,17.4 20,25.4 20,29.6 4,21.6" fill="#ecc978"/>'
+      + '<polygon points="36,17.4 20,25.4 20,29.6 36,21.6" fill="#c49a4c"/>'
+      + '<polygon points="9,23 14.8,25.9 14.8,33.2 9,30.3" fill="#f6e0ad" stroke="#7d5210" stroke-width="0.7"/>'
+      + '<polyline points="20,4 20,20" stroke="#d9b06a" stroke-width="0.9"/>';
   }
 
   /* ---------- بوصلة القبلة ثلاثية الأبعاد (قرص مائل + إبرة مرفوعة + الكعبة) ---------- */
@@ -1366,17 +1369,27 @@
     needle.style.transform = 'rotate(' + bearing.toFixed(1) + 'deg) translateZ(18px)';
     disc.appendChild(needle);
 
-    /* الكعبة ٣D: مكعب إيزومتريك قاعد على طرف الإبرة في اتجاه القبلة */
-    const kwrap = el('div', 'qb3-kwrap');
-    kwrap.style.transform = 'rotate(' + bearing.toFixed(1) + 'deg) translateY(-134px)';
+    /* نقطة على طرف الإبرة بالظبط، بنحسب مكانها على الشاشة ونحط الكعبة فوقها
+       بره سياق الـ3D عشان تفضل واقفة قصاد العين بحجمها الطبيعي */
+    const tip = el('span', 'qb3-tip');
+    tip.style.transform = 'rotate(' + bearing.toFixed(1) + 'deg) translateY(-128px)';
+    disc.appendChild(tip);
+
     const kbox = el('div', 'qb3-k');
     const ksvg = document.createElementNS(NS, 'svg');
     ksvg.setAttribute('viewBox', '0 0 40 40');
     ksvg.setAttribute('aria-hidden', 'true');
     ksvg.innerHTML = kaabaCubeSvg();
     kbox.appendChild(ksvg);
-    kwrap.appendChild(kbox);
-    disc.appendChild(kwrap);
+    stage.appendChild(kbox);
+
+    const place = () => {
+      const sr = stage.getBoundingClientRect();
+      const tr = tip.getBoundingClientRect();
+      if (!sr.width || !sr.height) { setTimeout(place, 90); return; }
+      kbox.style.left = (tr.left - sr.left).toFixed(1) + 'px';
+      kbox.style.top = (tr.top - sr.top).toFixed(1) + 'px';
+    };
 
     rot.appendChild(disc);
     tilt.appendChild(rot);
@@ -1385,8 +1398,10 @@
     const setHeading = (heading) => {
       const hdg = (heading == null) ? 0 : heading;
       rot.style.transform = 'rotate(' + (-hdg).toFixed(1) + 'deg)';
+      requestAnimationFrame(place);
     };
     setHeading(null);
+    setTimeout(place, 120);
     return { el: stage, setHeading: setHeading };
   }
 
