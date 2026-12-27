@@ -8,25 +8,9 @@
   /* الواجهة مقفولة بكلمة سر «لوحة مشكاة» نفسها — مفيش كلمة سر تانية.
      كلمة السر بتتحقق على خادم المحتوى (نفس طريقة دخول اللوحة)،
      وبتفضل في ذاكرة التاب بس — مش بتتحفظ على الجهاز. */
-  var KEY = '4cbcbcc43b6d0544f3b894756ddd25a8';
-  var ADMIN = 'https://mishkah-content.mahmoud-raghy.workers.dev';
-  var UNLOCKED = false;
-  function unlock(secret) {
-    return fetch(ADMIN + '/content', { cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('http')); })
-      .then(function (doc) {
-        return fetch(ADMIN + '/save', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-key': secret },
-          body: JSON.stringify(doc)
-        });
-      })
-      .then(function (r) {
-        if (r.status === 401 || r.status === 403) throw new Error('bad');
-        if (!r.ok) throw new Error('http');
-        UNLOCKED = true;
-      });
-  }
+  /* مفيش أي مفتاح قراءة في الملف: السجل بيتفتح بكلمة سر لوحة مشكاة،
+     والخادم هو اللي بيتحقق منها. كلمة السر بتفضل في ذاكرة التاب بس. */
+  var KEY = '';
   var CACHE = null;
   var FILTER = 'all';   /* all | visits | apk */
 
@@ -76,6 +60,9 @@
     if (c.downlink) s += (s ? ' · ' : '') + c.downlink + 'Mbps';
     return s;
   }
+  function refOrigin() {
+    try { return document.referrer ? new URL(document.referrer).origin : ''; } catch (e) { return ''; }
+  }
   function tz() {
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; }
   }
@@ -86,7 +73,7 @@
         k: kind,
         sid: sid(),
         p: String(path || (location.pathname + (location.hash || ''))).slice(0, 140),
-        r: String(document.referrer || '').slice(0, 180),
+        r: refOrigin(),
         dv: o.dv, os: o.os, osv: o.osv,
         br: b.br, brv: b.brv,
         scr: (window.screen ? screen.width + 'x' + screen.height : ''),
@@ -98,7 +85,6 @@
         touch: String(navigator.maxTouchPoints || 0),
         net: net(),
         f: String(file || ''),
-        ua: String(navigator.userAgent || '').slice(0, 220)
       };
       fetch(API + '/hit', {
         method: 'POST',
@@ -254,23 +240,28 @@
     if (listBox) listBox.hidden = true;
     if (lockBox) lockBox.hidden = false;
   }
+  function fetchLog() {
+    return fetch(API + '/log', {
+      method: 'POST',
+      headers: { 'x-key': KEY },
+      cache: 'no-store'
+    }).then(function (r) {
+      if (r.status === 403) throw new Error('bad');
+      if (!r.ok) throw new Error('http');
+      return r.json();
+    });
+  }
   function load(force) {
-    if (!UNLOCKED) { paintLock(); return; }
+    if (!KEY) { paintLock(); return; }
     if (lockBox) lockBox.hidden = true;
     if (listBox) listBox.hidden = false;
     if (CACHE && !force) { paint(CACHE); return; }
-    fetch(API + '/log?k=' + encodeURIComponent(KEY), { cache: 'no-store' })
-      .then(function (r) {
-        if (r.status === 403) { UNLOCKED = false; CACHE = null; paintLock(); return null; }
-        return r.ok ? r.json() : null;
-      })
-      .then(function (d) {
-        if (!d) return;
-        CACHE = (d && d.rows) || [];
-        paint(CACHE);
-        if (!CACHE.length && tries < 4) { tries++; setTimeout(function () { load(true); }, 4000 * tries); }
-      })
-      .catch(function () { paint([]); });
+    fetchLog().then(function (d) {
+      CACHE = (d && d.rows) || [];
+      paint(CACHE);
+    }).catch(function (e) {
+      if (e.message === 'bad') { KEY = ''; CACHE = null; paintLock(); }
+    });
   }
   function setFilter(f, scroll) {
     FILTER = (f === 'apk' || f === 'visits') ? f : 'all';
@@ -330,14 +321,17 @@
       if (!v) return;
       go.disabled = true;
       msg.textContent = 'بنتأكد…';
-      unlock(v).then(function () {
+      KEY = v;
+      fetchLog().then(function (d) {
+        CACHE = (d && d.rows) || [];
+        go.disabled = false;
         pin.value = '';
         msg.textContent = '';
-        go.disabled = false;
         lock.hidden = true;
         list.hidden = false;
-        load(true);
+        paint(CACHE);
       }).catch(function (e) {
+        KEY = '';
         go.disabled = false;
         msg.textContent = e.message === 'bad'
           ? 'كلمة السر غلط — اكتب نفس كلمة سر لوحة مشكاة'
