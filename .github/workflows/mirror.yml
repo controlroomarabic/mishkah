@@ -28,6 +28,13 @@ jobs:
           base = "https://controlroomarabic.github.io/mishkah/"
           s = io.open("sitemap.xml", encoding="utf-8").read()
           s = re.sub(r"<loc>\s*[^<]*\s*</loc>", "<loc>%s</loc>" % base, s)
+          # lastmod يفضل متجدد: كل مزامنة بتسجل تاريخ اليوم عشان محركات البحث تشوف إن الموقع بيتحدث
+          import datetime
+          today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+          if "<lastmod>" in s:
+              s = re.sub(r"<lastmod>[^<]*</lastmod>", "<lastmod>%s</lastmod>" % today, s)
+          else:
+              s = s.replace("</url>", "  <lastmod>%s</lastmod>\n  </url>" % today)
           io.open("sitemap.xml", "w", encoding="utf-8").write(s)
           print(s)
           PY
