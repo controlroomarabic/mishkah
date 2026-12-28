@@ -4,8 +4,8 @@
    النسخة الجديدة بتشتغل على طول (skipWaiting + clients.claim)، والكاش القديم بيتمسح،
    والـHTML والبيانات بيجيبوا من الشبكة الأول. */
 
-const BUILD = '945';
-const SHELL = 'quran-shell-v945-r1';
+const BUILD = '947';
+const SHELL = 'quran-shell-v947-r1';
 const AUDIO = 'quran-audio-v1';
 const V = '?v=' + BUILD;
 

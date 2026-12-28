@@ -8555,3 +8555,21 @@ html[data-theme='light'] .orn-bg { opacity: .16; }
   background: var(--surface) !important;
   background-image: none !important;
 }
+
+/* ===== الرئيسية: الشعار أكبر والكروت أصغر شوية ===== */
+html body.is-home .masthead .mh-logo {
+  width: 196px !important;
+  height: 131px !important;
+}
+body.is-home .masthead { padding-top: 4px !important; }
+/* البانرات في الكروت الكبيرة أقصر شوية */
+.page.home .big-card .big-img,
+.page.home .pray-card .big-img.pray-arch {
+  aspect-ratio: 640 / 250 !important;
+}
+/* رسمات الكروت الصغيرة أقصر شوية */
+.page.home .subj-art .subj-img { aspect-ratio: 320 / 186 !important; }
+.page.home .subj-art.subj-qibla .subj-img { aspect-ratio: 640 / 200 !important; }
+/* المسافات بين الكروت */
+.page.home .big-cards { gap: 8px !important; }
+.page.home .orn-grid { gap: 8px !important; }
