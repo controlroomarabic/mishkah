@@ -168,6 +168,7 @@
   }
 
   function renderRadio() {
+    document.title = 'راديو — مشكاة';
     var app = document.getElementById('app');
     var page = el2('div', 'page radio-page');
     var back = el2('a', 'back', '→ الرئيسية');
